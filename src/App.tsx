@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Mission, Reward, DailyStats, KidProfile, Period, UserSession, ManagedUser, ActivityLog, RedemptionLog, ApprovalRequest } from "./types";
 import { DEFAULT_MISSIONS, DEFAULT_REWARDS, DEFAULT_PROFILE, DEFAULT_USERS } from "./initialData";
 import KidDashboard from "./components/KidDashboard";
@@ -29,11 +29,27 @@ export default function App() {
     return saved ? JSON.parse(saved) : null;
   });
 
+  // Profile cache helper to prevent zero-points flash on initial load
+  const getCachedProfile = (): KidProfile => {
+    try {
+      const cached = localStorage.getItem("focus_kids_profile_cache");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed.currentPoints === "number" && parsed.currentPoints > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      // ignore
+    }
+    return DEFAULT_PROFILE;
+  };
+
   // Core App States
   const [users, setUsers] = useState<ManagedUser[]>(DEFAULT_USERS);
   const [missions, setMissions] = useState<Mission[]>(DEFAULT_MISSIONS);
   const [rewards, setRewards] = useState<Reward[]>(DEFAULT_REWARDS);
-  const [profile, setProfile] = useState<KidProfile>(DEFAULT_PROFILE);
+  const [profile, setProfile] = useState<KidProfile>(getCachedProfile);
   const [history, setHistory] = useState<DailyStats[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [redemptions, setRedemptions] = useState<RedemptionLog[]>([]);
@@ -99,21 +115,81 @@ export default function App() {
       setSyncStatus("error");
     });
 
+    // Helper to auto-heal/recover profile points from the approvals history if points are ever corrupted/zeroed
+    const autoHealProfilePoints = async (currentData: KidProfile) => {
+      try {
+        const approvalSnap = await getDocs(collection(db, "approvals"));
+        if (approvalSnap.empty) return;
+
+        let approvedPoints = 0;
+        let countApproved = 0;
+        approvalSnap.forEach((d) => {
+          const data = d.data();
+          if (data.status === "approved") {
+            approvedPoints += (data.points || 0);
+            countApproved++;
+          }
+        });
+
+        if (approvedPoints === 0) return;
+
+        const redemptionsSnap = await getDocs(collection(db, "redemptions"));
+        let totalRedeemed = 0;
+        redemptionsSnap.forEach((d) => {
+          const data = d.data();
+          if (data.status !== "rejected") {
+            totalRedeemed += (data.cost || 0);
+          }
+        });
+
+        const netCurrentPoints = Math.max(0, approvedPoints - totalRedeemed);
+        const targetApprovedPoints = Math.max(currentData.totalPointsAllTime || 0, approvedPoints);
+        const targetCurrentPoints = Math.max(currentData.currentPoints || 0, netCurrentPoints);
+
+        // Self-heal if the stored profile total points or current points are below ledger ground truth
+        if (currentData.totalPointsAllTime < targetApprovedPoints || currentData.currentPoints < targetCurrentPoints) {
+          console.warn(`[Auto-Heal] Auto-syncing profile points from historical ledger: ${targetCurrentPoints} current / ${targetApprovedPoints} total (${countApproved} approved tasks)`);
+          await updateDoc(doc(db, "profiles", "bernardo"), {
+            currentPoints: targetCurrentPoints,
+            totalPointsAllTime: targetApprovedPoints
+          });
+          const healedProfile = { ...currentData, currentPoints: targetCurrentPoints, totalPointsAllTime: targetApprovedPoints };
+          setProfile(healedProfile);
+          try {
+            localStorage.setItem("focus_kids_profile_cache", JSON.stringify(healedProfile));
+          } catch (e) {}
+        }
+      } catch (err) {
+        console.error("Auto-heal points error:", err);
+      }
+    };
+
     // Listen to profile
     const unsubProfile = onSnapshot(doc(db, "profiles", "bernardo"), (docSnap) => {
       if (!docSnap.exists()) {
-        setDoc(doc(db, "profiles", "bernardo"), DEFAULT_PROFILE).catch((err) => console.error("Error seeding default profile:", err));
-        
-        // Seed default history only on first-ever database setup!
-        const defaultHistory = [
-          { date: "2026-07-06", pointsEarned: 35, completedMissions: 3 },
-          { date: "2026-07-05", pointsEarned: 50, completedMissions: 5 }
-        ];
-        defaultHistory.forEach((h, idx) => {
-          setDoc(doc(db, "history", "h_" + idx), h).catch((err) => console.error("Error seeding default history:", err));
+        // If doc doesn't exist, calculate points from approvals first instead of writing 0 points
+        getDocs(collection(db, "approvals")).then((appSnap) => {
+          let approvedPoints = 0;
+          appSnap.forEach((d) => {
+            if (d.data().status === "approved") approvedPoints += (d.data().points || 0);
+          });
+          const profileToSet = {
+            ...DEFAULT_PROFILE,
+            currentPoints: Math.max(DEFAULT_PROFILE.currentPoints, approvedPoints),
+            totalPointsAllTime: Math.max(DEFAULT_PROFILE.totalPointsAllTime, approvedPoints)
+          };
+          setDoc(doc(db, "profiles", "bernardo"), profileToSet, { merge: true }).catch((err) => console.error("Error seeding profile:", err));
+        }).catch(() => {
+          setDoc(doc(db, "profiles", "bernardo"), DEFAULT_PROFILE, { merge: true }).catch((err) => console.error("Error seeding profile:", err));
         });
       } else {
-        setProfile(docSnap.data() as KidProfile);
+        const profileData = docSnap.data() as KidProfile;
+        setProfile(profileData);
+        try {
+          localStorage.setItem("focus_kids_profile_cache", JSON.stringify(profileData));
+        } catch (e) {}
+        // Automatically check & heal points from history if ever corrupted/zeroed
+        autoHealProfilePoints(profileData);
       }
     }, (error) => {
       console.error("Profile subscription error:", error);
@@ -200,6 +276,68 @@ export default function App() {
       localStorage.removeItem("focus_kids_session");
     }
   }, [session]);
+
+  // Real-time reactive calculation directly from the immutable approvals & redemptions ledger
+  const ledgerPoints = useMemo(() => {
+    let approved = 0;
+    let countApproved = 0;
+    for (const a of approvals) {
+      if (a.status === "approved") {
+        approved += (a.points || 0);
+        countApproved++;
+      }
+    }
+    let redeemed = 0;
+    for (const r of redemptions) {
+      if (r.status !== "rejected") {
+        redeemed += (r.cost || 0);
+      }
+    }
+    const netCurrent = Math.max(0, approved - redeemed);
+    return {
+      netCurrent,
+      totalEarned: approved,
+      countApproved,
+      hasLedgerData: approvals.length > 0
+    };
+  }, [approvals, redemptions]);
+
+  // The effective profile guarantees that points never drop to 0 if the ledger has approved missions
+  const effectiveProfile: KidProfile = useMemo(() => {
+    if (!ledgerPoints.hasLedgerData) {
+      return profile;
+    }
+    // Ledger is the ultimate ground truth, but respect any extra points from bonuses if profile is higher
+    const verifiedCurrent = Math.max(profile.currentPoints ?? 0, ledgerPoints.netCurrent);
+    const verifiedTotal = Math.max(profile.totalPointsAllTime ?? 0, ledgerPoints.totalEarned);
+
+    return {
+      ...profile,
+      currentPoints: verifiedCurrent,
+      totalPointsAllTime: verifiedTotal
+    };
+  }, [profile, ledgerPoints]);
+
+  // Continuous background auto-healing: whenever the ledger confirms points that differ from stored doc, auto-sync immediately
+  useEffect(() => {
+    if (!ledgerPoints.hasLedgerData) return;
+    
+    const needsSync = 
+      profile.currentPoints !== effectiveProfile.currentPoints || 
+      profile.totalPointsAllTime !== effectiveProfile.totalPointsAllTime;
+
+    if (needsSync) {
+      console.warn(`[Ledger-AutoSync] Aligning profile to ledger: ${effectiveProfile.currentPoints} pts (total: ${effectiveProfile.totalPointsAllTime})`);
+      updateDoc(doc(db, "profiles", "bernardo"), {
+        currentPoints: effectiveProfile.currentPoints,
+        totalPointsAllTime: effectiveProfile.totalPointsAllTime
+      }).catch(err => console.error("Error writing synced profile to Firestore:", err));
+
+      try {
+        localStorage.setItem("focus_kids_profile_cache", JSON.stringify(effectiveProfile));
+      } catch (e) {}
+    }
+  }, [ledgerPoints.hasLedgerData, effectiveProfile.currentPoints, effectiveProfile.totalPointsAllTime, profile.currentPoints, profile.totalPointsAllTime]);
 
   // Automatic daily reset of missions when date changes
   useEffect(() => {
@@ -448,6 +586,46 @@ export default function App() {
     }
   };
 
+  // Helper to atomically calculate and persist verified points from permanent ledger
+  const syncAndRecalculatePoints = async () => {
+    try {
+      const approvalSnap = await getDocs(collection(db, "approvals"));
+      let approvedPoints = 0;
+      let countApproved = 0;
+      approvalSnap.forEach(d => {
+        const data = d.data();
+        if (data.status === "approved") {
+          approvedPoints += (data.points || 0);
+          countApproved++;
+        }
+      });
+
+      const redemptionsSnap = await getDocs(collection(db, "redemptions"));
+      let totalRedeemed = 0;
+      redemptionsSnap.forEach(d => {
+        const data = d.data();
+        if (data.status !== "rejected") {
+          totalRedeemed += (data.cost || 0);
+        }
+      });
+
+      const netCurrentPoints = Math.max(0, approvedPoints - totalRedeemed);
+      await updateDoc(doc(db, "profiles", "bernardo"), {
+        currentPoints: netCurrentPoints,
+        totalPointsAllTime: approvedPoints
+      });
+      const updated = { ...profile, currentPoints: netCurrentPoints, totalPointsAllTime: approvedPoints };
+      setProfile(updated);
+      try {
+        localStorage.setItem("focus_kids_profile_cache", JSON.stringify(updated));
+      } catch (e) {}
+      return { netCurrentPoints, approvedPoints, countApproved };
+    } catch (e) {
+      console.error("Error recalculating points:", e);
+      return { netCurrentPoints: profile.currentPoints, approvedPoints: profile.totalPointsAllTime, countApproved: 0 };
+    }
+  };
+
   const handleApprovePoints = async (approvalId: string) => {
     setSyncStatus("syncing");
     const req = approvals.find(a => a.id === approvalId);
@@ -457,15 +635,10 @@ export default function App() {
           status: "approved",
           resolvedAt: new Date().toISOString()
         });
-        await updateDoc(doc(db, "profiles", "bernardo"), {
-          currentPoints: profile.currentPoints + req.points,
-          totalPointsAllTime: profile.totalPointsAllTime + req.points
-        });
         const dateStr = req.date;
         const historyItem = history.find(h => h.date === dateStr);
         if (historyItem) {
-          await setDoc(doc(db, "history", dateStr), {
-            date: dateStr,
+          await updateDoc(doc(db, "history", dateStr), {
             pointsEarned: (historyItem.pointsEarned || 0) + req.points,
             completedMissions: (historyItem.completedMissions || 0) + 1
           });
@@ -476,12 +649,58 @@ export default function App() {
             completedMissions: 1
           });
         }
+        await syncAndRecalculatePoints();
         await logActivity("points_added", `Aprovou +${req.points} pts de Bernardo para a missão "${req.missionTitle}" de ${formatLocalDate(req.date)}`, req.points, req.missionIcon);
         playPointsApprovedSound();
         setSyncStatus("synced");
       } catch (e) {
+        console.error("Error approving points:", e);
         setSyncStatus("error");
       }
+    }
+  };
+
+  const handleApproveAllPoints = async () => {
+    setSyncStatus("syncing");
+    const pendingList = approvals.filter(a => a.status === "pending");
+    if (pendingList.length === 0) return;
+
+    try {
+      for (const req of pendingList) {
+        await updateDoc(doc(db, "approvals", req.id), {
+          status: "approved",
+          resolvedAt: new Date().toISOString()
+        });
+        const dateStr = req.date;
+        const historyItem = history.find(h => h.date === dateStr);
+        if (historyItem) {
+          await updateDoc(doc(db, "history", dateStr), {
+            pointsEarned: (historyItem.pointsEarned || 0) + req.points,
+            completedMissions: (historyItem.completedMissions || 0) + 1
+          });
+        } else {
+          await setDoc(doc(db, "history", dateStr), {
+            date: dateStr,
+            pointsEarned: req.points,
+            completedMissions: 1
+          });
+        }
+      }
+
+      const { netCurrentPoints, countApproved } = await syncAndRecalculatePoints();
+      const totalPointsApprovedNow = pendingList.reduce((sum, a) => sum + a.points, 0);
+
+      await logActivity(
+        "points_added",
+        `Aprovou todas as ${pendingList.length} missões pendentes de Bernardo (+${totalPointsApprovedNow} pts)! Total na carteira: ${netCurrentPoints} pts 🛡️🌟`,
+        totalPointsApprovedNow,
+        "🌟"
+      );
+      playPointsApprovedSound();
+      setSyncStatus("synced");
+    } catch (e) {
+      console.error("Error approving all points:", e);
+      setSyncStatus("error");
     }
   };
 
@@ -510,16 +729,10 @@ export default function App() {
   // Handle claiming a reward
   const handleClaimReward = async (rewardId: string, cost: number) => {
     setSyncStatus("syncing");
-    if (profile.currentPoints >= cost) {
+    if (effectiveProfile.currentPoints >= cost) {
       const reward = rewards.find(r => r.id === rewardId);
       if (reward) {
         try {
-          await updateDoc(doc(db, "profiles", "bernardo"), {
-            currentPoints: profile.currentPoints - cost
-          });
-          await updateDoc(doc(db, "rewards", rewardId), {
-            claimedCount: (reward.claimedCount || 0) + 1
-          });
           const newRedemption: RedemptionLog = {
             id: "red_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
             timestamp: new Date().toISOString(),
@@ -527,10 +740,17 @@ export default function App() {
             rewardTitle: reward.title,
             rewardIcon: reward.icon,
             cost,
-            kidName: profile.name,
+            kidName: effectiveProfile.name,
             status: "pending"
           };
           await setDoc(doc(db, "redemptions", newRedemption.id), newRedemption);
+          await updateDoc(doc(db, "rewards", rewardId), {
+            claimedCount: (reward.claimedCount || 0) + 1
+          });
+          const newCurrentPoints = Math.max(0, effectiveProfile.currentPoints - cost);
+          await updateDoc(doc(db, "profiles", "bernardo"), {
+            currentPoints: newCurrentPoints
+          });
           await logActivity("reward_claimed", `Resgatou o prêmio: "${reward.title}"! 🎁`, -cost, reward.icon);
           playRewardClaimedSound();
           setSyncStatus("synced");
@@ -681,35 +901,22 @@ export default function App() {
 
   const handleUpdateKidProfile = async (updates: Partial<KidProfile>) => {
     if (!isParent) {
-      alert("Apenas pais/responsáveis podem alterar ou zerar a pontuação de Bernardo.");
+      alert("Apenas pais/responsáveis podem alterar a pontuação de Bernardo.");
       return;
     }
     setSyncStatus("syncing");
     try {
-      await updateDoc(doc(db, "profiles", "bernardo"), updates);
-      
-      // If parent is resetting the points to 0, let's also clean up history/approvals/redemptions to start fully fresh!
-      if (updates.totalPointsAllTime === 0) {
-        // Clear history documents
-        const historySnap = await getDocs(collection(db, "history"));
-        const p1 = historySnap.docs.map(d => deleteDoc(doc(db, "history", d.id)));
-
-        // Clear approvals
-        const approvalSnap = await getDocs(collection(db, "approvals"));
-        const p2 = approvalSnap.docs.map(d => deleteDoc(doc(db, "approvals", d.id)));
-
-        // Clear redemptions
-        const redemptionSnap = await getDocs(collection(db, "redemptions"));
-        const p3 = redemptionSnap.docs.map(d => deleteDoc(doc(db, "redemptions", d.id)));
-
-        // Wait for all deletions
-        await Promise.all([...p1, ...p2, ...p3]);
-        
-        await logActivity("points_added", "Zerou toda a pontuação, histórico e solicitações de Bernardo para início oficial! 🔄✨", 0, "🔄");
-      } else {
-        await logActivity("points_added", `Atualizou o perfil de Bernardo: ${updates.name || ""}`, 0, updates.avatar || "🧑‍🚀");
+      const cleanUpdates: Partial<KidProfile> = { ...updates };
+      // Security guard: do not allow silent 0 overwrites of points unless explicitly triggered by danger zone
+      if (cleanUpdates.currentPoints === 0 && cleanUpdates.totalPointsAllTime === 0 && effectiveProfile.totalPointsAllTime > 0) {
+        if (cleanUpdates.streak !== 0) {
+          delete cleanUpdates.currentPoints;
+          delete cleanUpdates.totalPointsAllTime;
+          console.warn("[Guard] Blocked accidental zero-points update from profile settings form");
+        }
       }
-      
+      await updateDoc(doc(db, "profiles", "bernardo"), cleanUpdates);
+      await logActivity("points_added", `Atualizou o perfil de Bernardo: ${updates.name || ""}`, 0, updates.avatar || "🧑‍🚀");
       setSyncStatus("synced");
     } catch (e) {
       console.error("Error updating kid profile:", e);
@@ -752,6 +959,12 @@ export default function App() {
         totalPointsAllTime: totalAllTime
       });
 
+      const updated = { ...effectiveProfile, currentPoints: netCurrentPoints, totalPointsAllTime: totalAllTime };
+      setProfile(updated);
+      try {
+        localStorage.setItem("focus_kids_profile_cache", JSON.stringify(updated));
+      } catch (e) {}
+
       await logActivity(
         "points_added",
         `Sincronizou e recalculou a pontuação de Bernardo com base no histórico (${countApproved} tarefas aprovadas = ${netCurrentPoints} pts)! 🛡️✨`,
@@ -771,8 +984,8 @@ export default function App() {
     setSyncStatus("syncing");
     try {
       await updateDoc(doc(db, "profiles", "bernardo"), {
-        currentPoints: profile.currentPoints + 10,
-        totalPointsAllTime: profile.totalPointsAllTime + 10,
+        currentPoints: effectiveProfile.currentPoints + 10,
+        totalPointsAllTime: effectiveProfile.totalPointsAllTime + 10,
         tabletBonusClaimedDate: getLocalDateString()
       });
       await logActivity("points_added", `Resgatou o bônus de +10 pts do Tablet Diário por atingir super meta! 📱✨`, 10, "🎁");
@@ -795,7 +1008,7 @@ export default function App() {
         if (status === "rejected") {
           // Refund points to child profile
           await updateDoc(doc(db, "profiles", "bernardo"), {
-            currentPoints: profile.currentPoints + r.cost
+            currentPoints: effectiveProfile.currentPoints + r.cost
           });
 
           // Decrement claimed count
@@ -944,7 +1157,7 @@ export default function App() {
           {activeTab === "hoje" && (
             <KidDashboard
               missions={missions}
-              profile={profile}
+              profile={effectiveProfile}
               onToggleSubtask={handleToggleSubtask}
               onCompleteMission={handleCompleteMission}
               onClaimPoints={(pts) => setProfile(prev => ({ ...prev, currentPoints: prev.currentPoints + pts }))}
@@ -956,7 +1169,7 @@ export default function App() {
           {activeTab === "recompensas" && (
             <RewardStore
               rewards={rewards}
-              profile={profile}
+              profile={effectiveProfile}
               onClaimReward={handleClaimReward}
             />
           )}
@@ -964,7 +1177,7 @@ export default function App() {
           {activeTab === "progresso" && (
             <ProgressReport
               missions={missions}
-              profile={profile}
+              profile={effectiveProfile}
               history={history}
               activityLogs={activityLogs}
               redemptions={redemptions}
@@ -975,7 +1188,7 @@ export default function App() {
             <ParentPanel
               missions={missions}
               rewards={rewards}
-              profile={profile}
+              profile={effectiveProfile}
               onAddMission={handleAddMission}
               onUpdateMission={handleUpdateMission}
               onDeleteMission={handleDeleteMission}
@@ -996,6 +1209,7 @@ export default function App() {
               onClearLogs={handleClearLogs}
               approvals={approvals}
               onApprovePoints={handleApprovePoints}
+              onApproveAllPoints={handleApproveAllPoints}
               onRejectPoints={handleRejectPoints}
               onRecalculatePointsFromHistory={handleRecalculatePointsFromHistory}
             />

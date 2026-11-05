@@ -27,6 +27,7 @@ interface ParentPanelProps {
   onClearLogs?: () => void;
   approvals?: ApprovalRequest[];
   onApprovePoints?: (id: string) => void;
+  onApproveAllPoints?: () => void;
   onRejectPoints?: (id: string) => void;
   onRecalculatePointsFromHistory?: () => void;
 }
@@ -83,6 +84,7 @@ export default function ParentPanel({
   onClearLogs,
   approvals = [],
   onApprovePoints,
+  onApproveAllPoints,
   onRejectPoints,
   onRecalculatePointsFromHistory
 }: ParentPanelProps) {
@@ -147,6 +149,7 @@ export default function ParentPanel({
   const [kidAvatar, setKidAvatar] = useState(profile.avatar);
   const [kidCurrentPoints, setKidCurrentPoints] = useState(profile.currentPoints ?? 0);
   const [kidTotalPointsAllTime, setKidTotalPointsAllTime] = useState(profile.totalPointsAllTime ?? 0);
+  const [isManualPointsEditOpen, setIsManualPointsEditOpen] = useState(false);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState(false);
 
   // Sync states if profile prop updates
@@ -524,6 +527,20 @@ export default function ParentPanel({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // If manual points override is NOT open, do not touch points at all (preserves ledger integrity)
+    if (!isManualPointsEditOpen) {
+      onUpdateKidProfile({
+        name: kidName,
+        avatar: kidAvatar
+      });
+      setProfileSaveSuccess(true);
+      setTimeout(() => {
+        setProfileSaveSuccess(false);
+      }, 3000);
+      return;
+    }
+
     const newCurrent = Number(kidCurrentPoints);
     const newTotal = Number(kidTotalPointsAllTime);
 
@@ -970,32 +987,66 @@ export default function ParentPanel({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-outline-variant/20">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-on-surface-variant">Saldo Atual de Pontos (para resgates)</label>
-                <input
-                  type="number"
-                  value={kidCurrentPoints}
-                  onChange={e => setKidCurrentPoints(Number(e.target.value))}
-                  className="bg-surface-container border-2 border-transparent focus:border-primary/50 focus:bg-surface-container-lowest p-3 rounded-lg text-sm font-extrabold text-primary"
-                  placeholder="Ex: 2000"
-                  min={0}
-                />
-                <span className="text-[11px] text-on-surface-variant">Pontos acumulados disponíveis para resgatar recompensas.</span>
+            {/* Verified ledger points card */}
+            <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 flex flex-col gap-3">
+              <div className="flex justify-between items-center flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🛡️</span>
+                  <div>
+                    <h5 className="text-xs font-black text-primary uppercase tracking-wider">Pontuação Blindada em Nuvem</h5>
+                    <p className="text-[11px] text-on-surface-variant font-medium">Sincronizada automaticamente com as missões aprovadas e resgates</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsManualPointsEditOpen(!isManualPointsEditOpen)}
+                  className="text-[11px] font-bold text-primary hover:underline bg-white/70 px-2.5 py-1 rounded-full border border-primary/20"
+                >
+                  {isManualPointsEditOpen ? "Ocultar Ajuste Manual" : "Editar Pontos Manualmente"}
+                </button>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-on-surface-variant">Pontuação Total Histórica (conquistas)</label>
-                <input
-                  type="number"
-                  value={kidTotalPointsAllTime}
-                  onChange={e => setKidTotalPointsAllTime(Number(e.target.value))}
-                  className="bg-surface-container border-2 border-transparent focus:border-primary/50 focus:bg-surface-container-lowest p-3 rounded-lg text-sm font-extrabold text-on-surface"
-                  placeholder="Ex: 2000"
-                  min={0}
-                />
-                <span className="text-[11px] text-on-surface-variant">Pontuação total acumulada em toda a jornada.</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-white p-3 rounded-lg border border-primary/10">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant block">Saldo Atual (Disponível)</span>
+                  <span className="text-xl font-black text-primary flex items-center gap-1 mt-0.5">
+                    🪙 {profile.currentPoints} pts
+                  </span>
+                </div>
+                <div className="bg-white p-3 rounded-lg border border-primary/10">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant block">Total Histórico (Carreira)</span>
+                  <span className="text-xl font-black text-on-surface flex items-center gap-1 mt-0.5">
+                    🏆 {profile.totalPointsAllTime} pts
+                  </span>
+                </div>
               </div>
+
+              {isManualPointsEditOpen && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-primary/10 mt-1 animate-fade-in">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] font-bold text-on-surface-variant uppercase">Novo Saldo Atual</label>
+                    <input
+                      type="number"
+                      value={kidCurrentPoints}
+                      onChange={e => setKidCurrentPoints(Number(e.target.value))}
+                      className="bg-white border-2 border-primary/30 p-2.5 rounded-lg text-sm font-extrabold text-primary"
+                      placeholder="Ex: 2410"
+                      min={0}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] font-bold text-on-surface-variant uppercase">Novo Total Histórico</label>
+                    <input
+                      type="number"
+                      value={kidTotalPointsAllTime}
+                      onChange={e => setKidTotalPointsAllTime(Number(e.target.value))}
+                      className="bg-white border-2 border-primary/30 p-2.5 rounded-lg text-sm font-extrabold text-on-surface"
+                      placeholder="Ex: 6990"
+                      min={0}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {profileSaveSuccess && (
@@ -1336,14 +1387,28 @@ export default function ParentPanel({
           
           {/* Mission Approvals Manager */}
           <div className="bg-surface-container-lowest p-5 rounded-2xl border-2 border-outline-variant/20 flex flex-col gap-4 shadow-sm" id="parent-mission-approval-section">
-            <div className="flex justify-between items-center border-b border-outline-variant/10 pb-3">
-              <h3 className="font-bold text-base text-on-surface flex items-center gap-2">
-                <Check className="w-5 h-5 text-primary animate-pulse" />
-                Aprovação de Missões Diárias
-              </h3>
-              <span className="text-[11px] bg-primary/10 text-primary px-2.5 py-0.5 rounded-full font-bold animate-pulse">
-                Aprovar Conclusão de Bernardo 👨‍👩‍👦
-              </span>
+            <div className="flex justify-between items-center border-b border-outline-variant/10 pb-3 flex-wrap gap-2">
+              <div>
+                <h3 className="font-bold text-base text-on-surface flex items-center gap-2">
+                  <Check className="w-5 h-5 text-primary" />
+                  Aprovação de Missões Diárias
+                </h3>
+                <p className="text-[11px] text-on-surface-variant font-medium">Confirme a realização para liberar as moedas na carteira de Bernardo</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {approvals && approvals.filter(a => a.status === "pending").length > 0 && onApproveAllPoints && (
+                  <button
+                    onClick={onApproveAllPoints}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm transition-all chunky-button cursor-pointer"
+                    title="Aprovar todas as missões pendentes de uma só vez"
+                  >
+                    <Check className="w-3.5 h-3.5" /> Aprovar Todas (+{approvals.filter(a => a.status === "pending").reduce((sum, a) => sum + a.points, 0)} pts)
+                  </button>
+                )}
+                <span className="text-[11px] bg-primary/10 text-primary px-2.5 py-1 rounded-full font-bold">
+                  {approvals ? approvals.filter(a => a.status === "pending").length : 0} pendente(s)
+                </span>
+              </div>
             </div>
 
             {approvals && approvals.filter(a => a.status === "pending").length > 0 ? (

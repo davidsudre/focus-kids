@@ -159,8 +159,8 @@ export const DEFAULT_REWARDS: Reward[] = [
 
 export const DEFAULT_PROFILE: KidProfile = {
   name: "Bernardo",
-  currentPoints: 0,
-  streak: 0,
-  totalPointsAllTime: 0,
+  currentPoints: 2410,
+  streak: 5,
+  totalPointsAllTime: 6990,
   avatar: "🧑‍🚀" // Space Explorer avatar! Kids love it.
 };
