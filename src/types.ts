@@ -1,11 +1,13 @@
 export type Period = 'manha' | 'tarde' | 'noite';
 
+export type SpaceThemeId = 'lunar' | 'solar' | 'mars' | 'nebula';
+
 export interface UserSession {
   role: 'pai' | 'mae' | 'kid';
   name: string;
   avatar: string;
-  username: string; // The login username
-  partnerName?: string; // name of other parent to show unified collaboration
+  username: string;
+  partnerName?: string;
 }
 
 export interface ManagedUser {
@@ -16,7 +18,7 @@ export interface ManagedUser {
   name: string;
   role: 'pai' | 'mae' | 'kid';
   avatar: string;
-  linkedUserIds?: string[]; // IDs of other users linked to this one (e.g., parents linked to kids, kids linked to parents)
+  linkedUserIds?: string[];
 }
 
 export interface Mission {
@@ -27,11 +29,12 @@ export interface Mission {
   points: number;
   icon: string;
   completed: boolean;
-  completedAt?: string;
+  completedAt?: string | null;
   subtasks?: string[];
-  completedSubtasks?: boolean[]; // tracks completion of subtasks
+  completedSubtasks?: boolean[];
   createdBy?: 'pai' | 'mae' | 'default';
-  isEssential?: boolean; // Mark if this is an essential task for daily tablet unlock
+  isEssential?: boolean;
+  focusMinutes?: number; // Optional suggested Focus Timer duration in minutes
 }
 
 export interface Reward {
@@ -56,7 +59,17 @@ export interface ActivityLog {
   userId: string;
   userName: string;
   userAvatar: string;
-  type: 'mission_subtask' | 'mission_completed' | 'reward_claimed' | 'points_added' | 'user_added' | 'mission_added' | 'reward_added' | 'redemption_status';
+  type:
+    | 'mission_subtask'
+    | 'mission_completed'
+    | 'reward_claimed'
+    | 'points_added'
+    | 'user_added'
+    | 'mission_added'
+    | 'reward_added'
+    | 'redemption_status'
+    | 'point_adjustment'
+    | 'cosmetic_unlocked';
   title: string;
   points?: number;
   icon?: string;
@@ -71,7 +84,10 @@ export interface RedemptionLog {
   cost: number;
   kidName: string;
   status: 'pending' | 'delivered' | 'rejected';
-  deliveredAt?: string;
+  deliveredAt?: string | null;
+  resolvedAt?: string | null;
+  category?: 'reward' | 'cosmetic';
+  itemId?: string;
 }
 
 export interface ApprovalRequest {
@@ -84,6 +100,20 @@ export interface ApprovalRequest {
   points: number;
   status: 'pending' | 'approved' | 'rejected';
   resolvedAt?: string;
+  focusSecondsSpent?: number;
+  parentFeedback?: string;
+  resolvedBy?: string;
+}
+
+export interface PointAdjustment {
+  id: string;
+  timestamp: string;
+  date: string; // YYYY-MM-DD
+  amount: number; // Positive for bonus, negative for deduction/adjustment
+  reason: string;
+  createdByName: string;
+  createdByRole: 'pai' | 'mae';
+  icon: string;
 }
 
 export interface KidProfile {
@@ -92,12 +122,29 @@ export interface KidProfile {
   streak: number;
   totalPointsAllTime: number;
   avatar: string;
-  tabletBonusClaimedDate?: string; // YYYY-MM-DD to track daily bonus claims
-  lastResetDate?: string; // YYYY-MM-DD to track daily auto-resets of missions
+  tabletBonusClaimedDate?: string;
+  lastResetDate?: string;
+  dreamGoalRewardId?: string;
+  activeThemeId?: SpaceThemeId;
+  activeAvatarId?: string;
+  unlockedCosmetics?: string[];
+  readFeedbackIds?: string[];
+}
+
+export interface LedgerEntry {
+  id: string;
+  timestamp: string;
+  date: string;
+  kind: 'mission' | 'bonus' | 'adjustment' | 'reward' | 'cosmetic';
+  title: string;
+  subtitle?: string;
+  amount: number; // signed (+ or -)
+  icon: string;
+  actor?: string;
 }
 
 export interface AppSettings {
   autoResetDaily: boolean;
   kidName: string;
-  pinCode: string; // pin code to access parent's settings if desired
+  pinCode: string;
 }

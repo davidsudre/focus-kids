@@ -1,86 +1,265 @@
-@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Quicksand", ui-sans-serif, system-ui, sans-serif;
-  
-  --color-primary: #4f46e5;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #e0e7ff;
-  --color-on-primary-container: #3730a3;
-  --color-primary-fixed: #e0e7ff;
-  --color-primary-fixed-dim: #c7d2fe;
-  --color-on-primary-fixed: #1e1b4b;
-  --color-on-primary-fixed-variant: #4338ca;
-  
-  --color-secondary: #0f766e;
-  --color-on-secondary: #ffffff;
-  --color-secondary-container: #ccfbf1;
-  --color-on-secondary-container: #115e59;
-  --color-secondary-fixed: #ccfbf1;
-  --color-secondary-fixed-dim: #99f6e4;
-  --color-on-secondary-fixed: #115e59;
-  --color-on-secondary-fixed-variant: #0f766e;
-  
-  --color-tertiary: #b45309;
-  --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #fef3c7;
-  --color-on-tertiary-container: #78350f;
-  --color-tertiary-fixed: #fef3c7;
-  --color-tertiary-fixed-dim: #fde68a;
-  --color-on-tertiary-fixed: #78350f;
-  --color-on-tertiary-fixed-variant: #b45309;
+  --font-display: "Fredoka", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-background: #f1f5f9;
-  --color-on-background: #0f172a;
-  
-  --color-surface: #f1f5f9;
-  --color-on-surface: #0f172a;
-  --color-on-surface-variant: #334155;
-  --color-surface-dim: #e2e8f0;
-  --color-surface-bright: #f8fafc;
-  
-  --color-surface-container-lowest: #fbfbfa;
-  --color-surface-container-low: #f1f5f9;
-  --color-surface-container: #e2e8f0;
-  --color-surface-container-high: #cbd5e1;
-  --color-surface-container-highest: #94a3b8;
-  
-  --color-inverse-surface: #0f172a;
-  --color-inverse-on-surface: #f8fafc;
-  
-  --color-outline: #64748b;
-  --color-outline-variant: #e2e8f0;
-  
-  --color-error: #ba1a1a;
-  --color-error-container: #ffdad6;
-  --color-on-error: #ffffff;
-  --color-on-error-container: #93000a;
+  --color-canvas: var(--theme-canvas);
+  --color-surface: var(--theme-surface);
+  --color-surface-subtle: var(--theme-surface-subtle);
+  --color-surface-elevated: var(--theme-surface-elevated);
+  --color-ink: var(--theme-ink);
+  --color-ink-muted: var(--theme-ink-muted);
+  --color-line: var(--theme-line);
+  --color-brand: var(--theme-brand);
+  --color-brand-hover: var(--theme-brand-hover);
+  --color-brand-deep: var(--theme-brand-deep);
+  --color-brand-soft: var(--theme-brand-soft);
+  --color-brand-ink: var(--theme-brand-ink);
+  --color-gold: var(--theme-gold);
+  --color-gold-deep: var(--theme-gold-deep);
+  --color-gold-soft: var(--theme-gold-soft);
+  --color-success: var(--theme-success);
+  --color-success-deep: var(--theme-success-deep);
+  --color-success-soft: var(--theme-success-soft);
+  --color-danger: var(--theme-danger);
+  --color-danger-deep: var(--theme-danger-deep);
+  --color-danger-soft: var(--theme-danger-soft);
+}
+
+:root,
+html[data-theme="lunar"] {
+  --theme-canvas: #edf4ff;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #e6effe;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #112042;
+  --theme-ink-muted: #46587b;
+  --theme-line: #cddcf5;
+  --theme-brand: #2563eb;
+  --theme-brand-hover: #1d4ed8;
+  --theme-brand-deep: #1e40af;
+  --theme-brand-soft: #dbeafe;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #c97300;
+  --theme-gold-deep: #9a5500;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #0d9468;
+  --theme-success-deep: #046c4e;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #dc2626;
+  --theme-danger-deep: #991b1b;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #132864;
+  --hero-grad-via: #1d4ed8;
+  --hero-grad-to: #0ea5e9;
+}
+
+html[data-theme="solar"] {
+  --theme-canvas: #fff7e8;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #ffedd5;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #291a0d;
+  --theme-ink-muted: #6b4e34;
+  --theme-line: #fed7aa;
+  --theme-brand: #ea580c;
+  --theme-brand-hover: #c2410c;
+  --theme-brand-deep: #9a3412;
+  --theme-brand-soft: #ffedd5;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #b46500;
+  --theme-gold-deep: #854d0e;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #0f8a5f;
+  --theme-success-deep: #046c4e;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #dc2626;
+  --theme-danger-deep: #991b1b;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #431407;
+  --hero-grad-via: #c2410c;
+  --hero-grad-to: #f59e0b;
+}
+
+html[data-theme="mars"] {
+  --theme-canvas: #fdf2ee;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #fbe2da;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #2b1511;
+  --theme-ink-muted: #6d4b44;
+  --theme-line: #f3c6b9;
+  --theme-brand: #d9462f;
+  --theme-brand-hover: #b83320;
+  --theme-brand-deep: #8f2314;
+  --theme-brand-soft: #fee2dc;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #b86c00;
+  --theme-gold-deep: #8a4f00;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #0f8a5f;
+  --theme-success-deep: #046c4e;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #c81e1e;
+  --theme-danger-deep: #9b1c1c;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #451015;
+  --hero-grad-via: #b83320;
+  --hero-grad-to: #f97316;
+}
+
+html[data-theme="nebula"],
+html.dark {
+  --theme-canvas: #0b142c;
+  --theme-surface: #142244;
+  --theme-surface-subtle: #1d2f5c;
+  --theme-surface-elevated: #1a2c54;
+  --theme-ink: #f4f7ff;
+  --theme-ink-muted: #a6bce0;
+  --theme-line: #2d4478;
+  --theme-brand: #3b82f6;
+  --theme-brand-hover: #2563eb;
+  --theme-brand-deep: #1d4ed8;
+  --theme-brand-soft: #1e3a6e;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #fbbf24;
+  --theme-gold-deep: #b45309;
+  --theme-gold-soft: #3a2b10;
+  --theme-success: #34d399;
+  --theme-success-deep: #047857;
+  --theme-success-soft: #0e3a2d;
+  --theme-danger: #f87171;
+  --theme-danger-deep: #b91c1c;
+  --theme-danger-soft: #3f1820;
+  --hero-grad-from: #09122e;
+  --hero-grad-via: #1d40af;
+  --hero-grad-to: #0284c7;
 }
 
 body {
-  font-family: 'Quicksand', sans-serif;
-  background: linear-gradient(135deg, #eef2f6 0%, #f0fdf4 50%, #e2e8f0 100%);
-  color: #0f172a;
+  font-family: var(--font-sans);
+  background-color: var(--theme-canvas);
+  color: var(--theme-ink);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
-/* Custom rounded styling rules */
-.bento-card {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
-.bento-card:active {
-  transform: scale(0.98);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.chunky-button {
-  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.1);
-  transition: all 0.1s ease;
+/* Vibrant Space Game Hero Backdrop with subtle twinkling star dots */
+.space-hero-bg {
+  background: linear-gradient(128deg, var(--hero-grad-from) 0%, var(--hero-grad-via) 58%, var(--hero-grad-to) 100%);
+  position: relative;
 }
 
-.chunky-button:active {
+.space-stars-overlay {
+  background-image:
+    radial-gradient(2px 2px at 14% 24%, rgba(255, 255, 255, 0.85) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 32% 72%, rgba(253, 224, 71, 0.9) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 56% 18%, rgba(255, 255, 255, 0.75) 50%, transparent 100%),
+    radial-gradient(2px 2px at 78% 32%, rgba(253, 224, 71, 0.85) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 88% 76%, rgba(255, 255, 255, 0.8) 50%, transparent 100%),
+    radial-gradient(2px 2px at 44% 86%, rgba(125, 211, 252, 0.85) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 66% 62%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+}
+
+/* Tactile 3D Arcade / Nintendo Game Push Buttons */
+.btn-game {
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 110ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+  user-select: none;
+}
+
+.btn-game-primary {
+  background-color: var(--theme-brand);
+  color: #ffffff;
+  box-shadow: 0 4px 0 0 var(--theme-brand-deep);
+}
+.btn-game-primary:hover:not(:disabled) {
+  background-color: var(--theme-brand-hover);
+}
+.btn-game-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 var(--theme-brand-deep);
+}
+
+.btn-game-success {
+  background-color: #10b981;
+  color: #ffffff;
+  box-shadow: 0 4px 0 0 #047857;
+}
+.btn-game-success:hover:not(:disabled) {
+  background-color: #059669;
+}
+.btn-game-success:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 #047857;
+}
+
+.btn-game-gold {
+  background-color: #f59e0b;
+  color: #1c1204;
+  box-shadow: 0 4px 0 0 #b45309;
+}
+.btn-game-gold:hover:not(:disabled) {
+  background-color: #fbbf24;
+}
+.btn-game-gold:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 #b45309;
+}
+
+.btn-game-danger {
+  background-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 4px 0 0 #b91c1c;
+}
+.btn-game-danger:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+.btn-game-danger:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 #b91c1c;
+}
+
+.btn-game-neutral {
+  background-color: var(--theme-surface);
+  color: var(--theme-ink);
+  border: 2px solid var(--theme-line);
+  box-shadow: 0 3px 0 0 var(--theme-line);
+}
+.btn-game-neutral:hover:not(:disabled) {
+  background-color: var(--theme-surface-subtle);
+}
+.btn-game-neutral:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 0 rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 0 0 var(--theme-line);
+}
+
+/* Tactile Card Elevation */
+.game-card {
+  background-color: var(--theme-surface);
+  border: 2px solid var(--theme-line);
+  box-shadow: 0 4px 0 0 color-mix(in srgb, var(--theme-line) 75%, transparent);
+}
+
+/* Smooth focus ring for accessibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--theme-brand);
+  outline-offset: 2px;
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -92,3 +271,11 @@ body {
   scrollbar-width: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

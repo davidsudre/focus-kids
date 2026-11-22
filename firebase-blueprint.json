@@ -2,55 +2,178 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "A managed user of the app",
+      "description": "A managed family user of the Focus Kids portal",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
         "name": { "type": "string" },
-        "role": { "type": "string" },
+        "role": { "type": "string", "enum": ["pai", "mae", "kid"] },
         "avatar": { "type": "string" }
       },
       "required": ["id", "name", "role"]
     },
+    "Profile": {
+      "title": "Profile",
+      "description": "Child explorer profile, active theme/avatar, dream goal, and synced ledger totals",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "currentPoints": { "type": "number" },
+        "totalPointsAllTime": { "type": "number" },
+        "streak": { "type": "number" },
+        "avatar": { "type": "string" },
+        "dreamGoalRewardId": { "type": "string" },
+        "activeThemeId": { "type": "string", "enum": ["lunar", "solar", "mars", "nebula"] },
+        "activeAvatarId": { "type": "string" },
+        "lastResetDate": { "type": "string" },
+        "tabletBonusClaimedDate": { "type": "string" }
+      },
+      "required": ["name", "currentPoints", "totalPointsAllTime"]
+    },
     "Mission": {
       "title": "Mission",
-      "description": "A concentration or routine mission",
+      "description": "A daily routine or concentration mission",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "title": { "type": "string" },
+        "description": { "type": "string" },
+        "period": { "type": "string", "enum": ["manha", "tarde", "noite"] },
         "points": { "type": "number" },
         "icon": { "type": "string" },
-        "completed": { "type": "boolean" }
+        "completed": { "type": "boolean" },
+        "isEssential": { "type": "boolean" },
+        "focusMinutes": { "type": "number" }
       },
       "required": ["id", "title", "points"]
     },
     "Reward": {
       "title": "Reward",
-      "description": "A purchasable reward in the store",
+      "description": "A purchasable family reward in the store",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "title": { "type": "string" },
         "cost": { "type": "number" },
         "icon": { "type": "string" },
-        "limit": { "type": "number" }
+        "claimedCount": { "type": "number" },
+        "periodicity": { "type": "string" }
       },
       "required": ["id", "title", "cost"]
+    },
+    "Approval": {
+      "title": "Approval",
+      "description": "Immutable mission completion ledger record with optional focus duration and parent feedback",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "date": { "type": "string" },
+        "missionId": { "type": "string" },
+        "missionTitle": { "type": "string" },
+        "points": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "focusSecondsSpent": { "type": "number" },
+        "parentFeedback": { "type": "string" },
+        "resolvedBy": { "type": "string" }
+      },
+      "required": ["id", "date", "missionId", "points", "status"]
+    },
+    "PointAdjustment": {
+      "title": "PointAdjustment",
+      "description": "Parent-issued extra bonus or adjustment recorded in the immutable points ledger",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "date": { "type": "string" },
+        "amount": { "type": "number" },
+        "reason": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdByRole": { "type": "string", "enum": ["pai", "mae"] },
+        "icon": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "date", "amount", "reason"]
+    },
+    "Redemption": {
+      "title": "Redemption",
+      "description": "Family reward redemption or Space Hangar cosmetic unlock",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "rewardId": { "type": "string" },
+        "rewardTitle": { "type": "string" },
+        "cost": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "delivered", "rejected"] },
+        "category": { "type": "string", "enum": ["reward", "cosmetic"] }
+      },
+      "required": ["id", "rewardId", "cost", "status"]
+    },
+    "DailyStats": {
+      "title": "DailyStats",
+      "description": "Daily mission rollup",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "pointsEarned": { "type": "number" },
+        "completedMissions": { "type": "number" }
+      },
+      "required": ["date"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of family portal events",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "userName": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "points": { "type": "number" }
+      },
+      "required": ["id", "timestamp", "title"]
     }
   },
   "firestore": {
     "users/{userId}": {
       "schema": "User",
-      "description": "List of managed users"
+      "description": "Managed family users"
+    },
+    "profiles/{profileId}": {
+      "schema": "Profile",
+      "description": "Child explorer profile and active customizations"
     },
     "missions/{missionId}": {
       "schema": "Mission",
-      "description": "Available missions"
+      "description": "Daily focus and routine missions"
     },
     "rewards/{rewardId}": {
       "schema": "Reward",
-      "description": "Available rewards"
+      "description": "Family rewards available in the store"
+    },
+    "approvals/{approvalId}": {
+      "schema": "Approval",
+      "description": "Mission completion approvals and parent feedback"
+    },
+    "pointAdjustments/{adjustmentId}": {
+      "schema": "PointAdjustment",
+      "description": "Extra bonuses and manual point adjustments"
+    },
+    "redemptions/{redemptionId}": {
+      "schema": "Redemption",
+      "description": "Reward claims and Space Hangar cosmetic unlocks"
+    },
+    "history/{dateId}": {
+      "schema": "DailyStats",
+      "description": "Historical daily completion statistics"
+    },
+    "activityLogs/{logId}": {
+      "schema": "ActivityLog",
+      "description": "Chronological family activity log"
     }
   }
 }
