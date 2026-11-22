@@ -1,6 +1,14 @@
 export type Period = 'manha' | 'tarde' | 'noite';
 
-export type SpaceThemeId = 'lunar' | 'solar' | 'mars' | 'nebula';
+export type SpaceThemeId =
+  | 'lunar'
+  | 'solar'
+  | 'mars'
+  | 'nebula'
+  | 'emerald'
+  | 'crystal'
+  | 'supernova'
+  | 'golden';
 
 export interface UserSession {
   role: 'pai' | 'mae' | 'kid';
@@ -34,7 +42,7 @@ export interface Mission {
   completedSubtasks?: boolean[];
   createdBy?: 'pai' | 'mae' | 'default';
   isEssential?: boolean;
-  focusMinutes?: number; // Optional suggested Focus Timer duration in minutes
+  focusMinutes?: number;
 }
 
 export interface Reward {
@@ -69,7 +77,10 @@ export interface ActivityLog {
     | 'reward_added'
     | 'redemption_status'
     | 'point_adjustment'
-    | 'cosmetic_unlocked';
+    | 'cosmetic_unlocked'
+    | 'battle_pass_purchased'
+    | 'battle_pass_claimed'
+    | 'minigame_played';
   title: string;
   points?: number;
   icon?: string;
@@ -86,7 +97,7 @@ export interface RedemptionLog {
   status: 'pending' | 'delivered' | 'rejected';
   deliveredAt?: string | null;
   resolvedAt?: string | null;
-  category?: 'reward' | 'cosmetic';
+  category?: 'reward' | 'cosmetic' | 'battle_pass';
   itemId?: string;
 }
 
@@ -109,10 +120,21 @@ export interface PointAdjustment {
   id: string;
   timestamp: string;
   date: string; // YYYY-MM-DD
-  amount: number; // Positive for bonus, negative for deduction/adjustment
+  amount: number;
   reason: string;
   createdByName: string;
   createdByRole: 'pai' | 'mae';
+  icon: string;
+}
+
+export interface XpEvent {
+  id: string;
+  timestamp: string;
+  date: string; // YYYY-MM-DD
+  monthKey: string; // YYYY-MM
+  source: 'minigame' | 'chest' | 'bonus';
+  amount: number;
+  label: string;
   icon: string;
 }
 
@@ -127,18 +149,25 @@ export interface KidProfile {
   dreamGoalRewardId?: string;
   activeThemeId?: SpaceThemeId;
   activeAvatarId?: string;
+  activeShipTrailId?: string;
+  activeTitleId?: string;
   unlockedCosmetics?: string[];
   readFeedbackIds?: string[];
+  premiumPassMonths?: string[]; // e.g. ['2026-11']
+  claimedPassRewards?: string[]; // e.g. ['2026-11:t1_free', '2026-11:t1_premium']
+  minigameHighScore?: number;
+  battlePassPrice?: number; // Editable by parents (default 300)
+  dailyMinigameXpCap?: number; // Editable by parents (default 150)
 }
 
 export interface LedgerEntry {
   id: string;
   timestamp: string;
   date: string;
-  kind: 'mission' | 'bonus' | 'adjustment' | 'reward' | 'cosmetic';
+  kind: 'mission' | 'bonus' | 'adjustment' | 'reward' | 'cosmetic' | 'battle_pass';
   title: string;
   subtitle?: string;
-  amount: number; // signed (+ or -)
+  amount: number;
   icon: string;
   actor?: string;
 }

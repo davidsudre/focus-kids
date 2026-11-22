@@ -6,12 +6,48 @@ import avatarKidCadetImg from "../assets/images/avatar_kid_cadet_1795354861998.j
 import avatarKidAstrobotImg from "../assets/images/avatar_kid_astrobot_1795354879771.jpg";
 import avatarKidCaptainImg from "../assets/images/avatar_kid_captain_1795354859852.jpg";
 import avatarKidAstrodinoImg from "../assets/images/avatar_kid_astrodino_1795354858709.jpg";
+import avatarKidSpacecatImg from "../assets/images/avatar_kid_spacecat_1795371673329.jpg";
+import avatarKidGalaxyninjaImg from "../assets/images/avatar_kid_galaxyninja_1795371685114.jpg";
+import avatarKidAliengamerImg from "../assets/images/avatar_kid_aliengamer_1795371670049.jpg";
+import avatarKidCosmicknightImg from "../assets/images/avatar_kid_cosmicknight_1795371688012.jpg";
 import { SpaceThemeId } from "../types";
 
 export const SPACE_HERO_IMAGE = heroKidSpaceshipImg;
 export const MASCOT_IMAGE = avatarKidCadetImg;
 export const ASTROBOT_MASCOT_IMAGE = avatarKidAstrobotImg;
 
+export const DEFAULT_BATTLE_PASS_PRICE = 300;
+export const DEFAULT_DAILY_MINIGAME_XP_CAP = 150;
+
+// --- Date / Season Helpers ---
+export function getCurrentMonthKey(dateObj: Date = new Date()): string {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+const MONTH_NAMES_PT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+export function getSeasonDisplayNamePT(monthKey: string = getCurrentMonthKey()): string {
+  const [year, monthStr] = monthKey.split("-");
+  const idx = Math.max(0, Math.min(11, Number(monthStr) - 1));
+  return `Temporada de ${MONTH_NAMES_PT[idx]} ${year}`;
+}
+
+// --- 3-Stage Evolving Spaceships ---
 export interface SpaceshipStage {
   stage: number;
   id: string;
@@ -56,46 +92,43 @@ export const SPACESHIP_STAGES: SpaceshipStage[] = [
   },
 ];
 
-export function getSpaceshipEvolution(totalPointsAllTime: number) {
+export function getSpaceshipEvolution(totalXp: number) {
   let current = SPACESHIP_STAGES[0];
   let next: SpaceshipStage | null = SPACESHIP_STAGES[1];
 
   for (let i = 0; i < SPACESHIP_STAGES.length; i++) {
-    if (totalPointsAllTime >= SPACESHIP_STAGES[i].minPoints) {
+    if (totalXp >= SPACESHIP_STAGES[i].minPoints) {
       current = SPACESHIP_STAGES[i];
       next = SPACESHIP_STAGES[i + 1] || null;
     }
   }
 
   if (!next) {
-    return {
-      current,
-      next: null,
-      progressPercent: 100,
-      pointsRemaining: 0,
-    };
+    return { current, next: null, progressPercent: 100, pointsRemaining: 0 };
   }
 
   const span = next.minPoints - current.minPoints;
-  const gained = totalPointsAllTime - current.minPoints;
+  const gained = totalXp - current.minPoints;
   const progressPercent = Math.min(100, Math.max(0, Math.round((gained / span) * 100)));
 
   return {
     current,
     next,
     progressPercent,
-    pointsRemaining: Math.max(0, next.minPoints - totalPointsAllTime),
+    pointsRemaining: Math.max(0, next.minPoints - totalXp),
   };
 }
 
+// --- 8 Illustrated Nintendo/Brawl Stars Avatars ---
 export interface SpaceAvatarItem {
   id: string;
   name: string;
   subtitle: string;
-  cost: number;
   image: string;
   fallbackEmoji: string;
   isDefault?: boolean;
+  unlockHint: string;
+  rarity: "inicial" | "gratis" | "premium";
 }
 
 export const SPACE_AVATARS: SpaceAvatarItem[] = [
@@ -103,83 +136,623 @@ export const SPACE_AVATARS: SpaceAvatarItem[] = [
     id: "avatar_cadet",
     name: "Astro-Cadete",
     subtitle: "Explorador espacial pronto para qualquer aventura",
-    cost: 0,
     image: avatarKidCadetImg,
     fallbackEmoji: "🧑‍🚀",
     isDefault: true,
+    unlockHint: "Grátis desde o início",
+    rarity: "inicial",
   },
   {
     id: "avatar_astro_bot",
     name: "Astro-Robô",
     subtitle: "Parceiro robótico especialista em super foco",
-    cost: 250,
     image: avatarKidAstrobotImg,
     fallbackEmoji: "🤖",
+    unlockHint: "Passe Grátis · Patamar 2",
+    rarity: "gratis",
+  },
+  {
+    id: "avatar_space_cat",
+    name: "Gato Astronauta",
+    subtitle: "Felino veloz com reflexos de outra galáxia",
+    image: avatarKidSpacecatImg,
+    fallbackEmoji: "🐱",
+    unlockHint: "Passe Grátis · Patamar 6",
+    rarity: "gratis",
+  },
+  {
+    id: "avatar_alien_gamer",
+    name: "Alien Gamer",
+    subtitle: "Campeão intergaláctico dos controles espaciais",
+    image: avatarKidAliengamerImg,
+    fallbackEmoji: "👾",
+    unlockHint: "Passe Grátis · Patamar 9",
+    rarity: "gratis",
   },
   {
     id: "avatar_mars_pilot",
     name: "Dino Astronauta",
     subtitle: "T-Rex explorador com mochila a jato turbinada",
-    cost: 400,
     image: avatarKidAstrodinoImg,
     fallbackEmoji: "🦖",
+    unlockHint: "Passe Premium · Patamar 1",
+    rarity: "premium",
+  },
+  {
+    id: "avatar_galaxy_ninja",
+    name: "Ninja Galáctico",
+    subtitle: "Agilidade relâmpago com visor neon estelar",
+    image: avatarKidGalaxyninjaImg,
+    fallbackEmoji: "🥷",
+    unlockHint: "Passe Premium · Patamar 4",
+    rarity: "premium",
   },
   {
     id: "avatar_star_commander",
     name: "Capitão Estelar",
     subtitle: "Herói de capa vermelha e patente dourada",
-    cost: 600,
     image: avatarKidCaptainImg,
     fallbackEmoji: "🌟",
+    unlockHint: "Passe Premium · Patamar 7",
+    rarity: "premium",
+  },
+  {
+    id: "avatar_cosmic_knight",
+    name: "Cavaleiro Cósmico",
+    subtitle: "Armadura lendária com escudo de estrela brilhante",
+    image: avatarKidCosmicknightImg,
+    fallbackEmoji: "🛡️",
+    unlockHint: "Passe Premium · Patamar 10",
+    rarity: "premium",
   },
 ];
 
+// --- 8 Colorful Space Themes ---
 export interface SpaceThemeItem {
   id: SpaceThemeId;
+  cosmeticKey: string;
   name: string;
   subtitle: string;
-  cost: number;
   isDefault?: boolean;
   isDark?: boolean;
-  swatches: [string, string, string]; // canvas, surface, brand
+  unlockHint: string;
+  rarity: "inicial" | "gratis" | "premium";
+  swatches: [string, string, string];
 }
 
 export const SPACE_THEMES: SpaceThemeItem[] = [
   {
     id: "lunar",
+    cosmeticKey: "theme_lunar",
     name: "Galáxia Azul",
     subtitle: "Céu vibrante estilo aventura espacial",
-    cost: 0,
     isDefault: true,
     isDark: false,
+    unlockHint: "Grátis desde o início",
+    rarity: "inicial",
     swatches: ["#edf4ff", "#ffffff", "#2563eb"],
   },
   {
     id: "solar",
+    cosmeticKey: "theme_solar",
     name: "Planeta Solar",
     subtitle: "Energia quente de estrelas douradas",
-    cost: 200,
     isDark: false,
+    unlockHint: "Passe Grátis · Patamar 4",
+    rarity: "gratis",
     swatches: ["#fff7e8", "#ffffff", "#ea580c"],
   },
   {
+    id: "emerald",
+    cosmeticKey: "theme_emerald",
+    name: "Floresta Estelar",
+    subtitle: "Planeta esmeralda cheio de energia verde",
+    isDark: false,
+    unlockHint: "Passe Grátis · Patamar 7",
+    rarity: "gratis",
+    swatches: ["#ecfdf5", "#ffffff", "#059669"],
+  },
+  {
+    id: "crystal",
+    cosmeticKey: "theme_crystal",
+    name: "Planeta Cristal",
+    subtitle: "Brilho azul-gelo de cristais cósmicos",
+    isDark: false,
+    unlockHint: "Baú Misterioso ou Passe Premium · Patamar 2",
+    rarity: "premium",
+    swatches: ["#ecfeff", "#ffffff", "#0284c7"],
+  },
+  {
     id: "mars",
+    cosmeticKey: "theme_mars",
     name: "Turbo Marte",
     subtitle: "Aventura vermelha com propulsores de fogo",
-    cost: 350,
     isDark: false,
+    unlockHint: "Passe Premium · Patamar 3",
+    rarity: "premium",
     swatches: ["#fdf2ee", "#ffffff", "#d9462f"],
   },
   {
     id: "nebula",
+    cosmeticKey: "theme_nebula",
     name: "Nebulosa Noturna",
     subtitle: "Modo escuro estrelado de nave espacial",
-    cost: 500,
     isDark: true,
+    unlockHint: "Passe Premium · Patamar 5",
+    rarity: "premium",
     swatches: ["#0b142c", "#142244", "#3b82f6"],
+  },
+  {
+    id: "supernova",
+    cosmeticKey: "theme_supernova",
+    name: "Supernova Neon",
+    subtitle: "Modo escuro elétrico de arcade espacial",
+    isDark: true,
+    unlockHint: "Passe Premium · Patamar 8",
+    rarity: "premium",
+    swatches: ["#110d29", "#1b1640", "#6366f1"],
+  },
+  {
+    id: "golden",
+    cosmeticKey: "theme_golden",
+    name: "Cometa Dourado",
+    subtitle: "Edição campeã azul-marinho e ouro",
+    isDark: true,
+    unlockHint: "Passe Premium · Patamar 9",
+    rarity: "premium",
+    swatches: ["#12151f", "#1c2131", "#d97706"],
   },
 ];
 
+export const DARK_THEME_IDS: SpaceThemeId[] = ["nebula", "supernova", "golden"];
+
+// --- 6 Ship Skins & Thruster Trails for the Minigame ---
+export interface ShipTrailItem {
+  id: string;
+  name: string;
+  subtitle: string;
+  icon: string;
+  isDefault?: boolean;
+  unlockHint: string;
+  rarity: "inicial" | "gratis" | "premium";
+  hullPrimary: string;
+  hullAccent: string;
+  thrusterColors: [string, string];
+  laserColor: string;
+  laserStyle: "single" | "twin" | "rainbow" | "star" | "hyper";
+}
+
+export const SHIP_TRAILS: ShipTrailItem[] = [
+  {
+    id: "trail_solar",
+    name: "Fogo Solar",
+    subtitle: "Propulsor clássico laranja com laser azul",
+    icon: "🔥",
+    isDefault: true,
+    unlockHint: "Grátis desde o início",
+    rarity: "inicial",
+    hullPrimary: "#2563eb",
+    hullAccent: "#fbbf24",
+    thrusterColors: ["#f97316", "#fde047"],
+    laserColor: "#38bdf8",
+    laserStyle: "single",
+  },
+  {
+    id: "trail_turbo_cyan",
+    name: "Raio Turbo Azul",
+    subtitle: "Rastro elétrico ciano com rajadas velozes",
+    icon: "⚡",
+    unlockHint: "Passe Grátis · Patamar 3",
+    rarity: "gratis",
+    hullPrimary: "#0284c7",
+    hullAccent: "#67e8f9",
+    thrusterColors: ["#06b6d4", "#e0f2fe"],
+    laserColor: "#22d3ee",
+    laserStyle: "twin",
+  },
+  {
+    id: "trail_emerald",
+    name: "Esmeralda Cósmica",
+    subtitle: "Casco verde turbo com faíscas de plasma",
+    icon: "💚",
+    unlockHint: "Passe Grátis · Patamar 8",
+    rarity: "gratis",
+    hullPrimary: "#059669",
+    hullAccent: "#6ee7b7",
+    thrusterColors: ["#10b981", "#bef264"],
+    laserColor: "#34d399",
+    laserStyle: "twin",
+  },
+  {
+    id: "trail_rainbow",
+    name: "Plasma Arco-Íris",
+    subtitle: "Rastro multicolorido e lasers prismáticos",
+    icon: "🌈",
+    unlockHint: "Passe Premium · Patamar 3",
+    rarity: "premium",
+    hullPrimary: "#6366f1",
+    hullAccent: "#f472b6",
+    thrusterColors: ["#f43f5e", "#38bdf8"],
+    laserColor: "#f472b6",
+    laserStyle: "rainbow",
+  },
+  {
+    id: "trail_gold_stars",
+    name: "Estrelas Douradas",
+    subtitle: "Nave dourada com tiros em forma de estrela",
+    icon: "⭐",
+    unlockHint: "Passe Premium · Patamar 6",
+    rarity: "premium",
+    hullPrimary: "#d97706",
+    hullAccent: "#fef08a",
+    thrusterColors: ["#f59e0b", "#fef9c3"],
+    laserColor: "#fde047",
+    laserStyle: "star",
+  },
+  {
+    id: "trail_supernova",
+    name: "Supernova Lendária",
+    subtitle: "Pintura galáctica com rastro de energia máxima",
+    icon: "☄️",
+    unlockHint: "Passe Premium · Patamar 10",
+    rarity: "premium",
+    hullPrimary: "#4f46e5",
+    hullAccent: "#fbbf24",
+    thrusterColors: ["#818cf8", "#fbbf24"],
+    laserColor: "#c084fc",
+    laserStyle: "hyper",
+  },
+];
+
+// --- 8 Exclusive Profile Titles ---
+export interface ProfileTitleItem {
+  id: string;
+  label: string;
+  icon: string;
+  isDefault?: boolean;
+  unlockHint: string;
+  rarity: "inicial" | "gratis" | "premium";
+}
+
+export const PROFILE_TITLES: ProfileTitleItem[] = [
+  {
+    id: "title_piloto",
+    label: "Piloto Espacial",
+    icon: "🚀",
+    isDefault: true,
+    unlockHint: "Grátis desde o início",
+    rarity: "inicial",
+  },
+  {
+    id: "title_cacador",
+    label: "Caçador de Meteoros",
+    icon: "☄️",
+    unlockHint: "Passe Grátis · Patamar 1",
+    rarity: "gratis",
+  },
+  {
+    id: "title_foco",
+    label: "Mestre do Foco",
+    icon: "🎯",
+    unlockHint: "Passe Grátis · Patamar 5",
+    rarity: "gratis",
+  },
+  {
+    id: "title_baus",
+    label: "Rei dos Baús",
+    icon: "🧰",
+    unlockHint: "Baú Misterioso do Minigame",
+    rarity: "gratis",
+  },
+  {
+    id: "title_relampago",
+    label: "Explorador Relâmpago",
+    icon: "⚡",
+    unlockHint: "Passe Premium · Patamar 2",
+    rarity: "premium",
+  },
+  {
+    id: "title_guardiao",
+    label: "Guardião da Galáxia",
+    icon: "🛡️",
+    unlockHint: "Passe Premium · Patamar 5",
+    rarity: "premium",
+  },
+  {
+    id: "title_invicto",
+    label: "Comandante Invicto",
+    icon: "🏆",
+    unlockHint: "Passe Premium · Patamar 8",
+    rarity: "premium",
+  },
+  {
+    id: "title_lenda",
+    label: "Lenda das Estrelas",
+    icon: "👑",
+    unlockHint: "Passe Grátis · Patamar 10",
+    rarity: "gratis",
+  },
+];
+
+// --- 10-Tier Monthly Battle Pass ("Passe Espacial do Mês") ---
+export type BattlePassRewardKind = "avatar" | "theme" | "ship_trail" | "title" | "chest";
+
+export interface BattlePassRewardSlot {
+  slotKey: string; // e.g. 't1_free'
+  kind: BattlePassRewardKind;
+  itemId: string; // references avatar/theme/trail/title id or chest type
+  title: string;
+  subtitle: string;
+  icon: string;
+  previewImage?: string;
+  chestMinXp?: number;
+  chestMaxXp?: number;
+}
+
+export interface BattlePassTier {
+  tier: number;
+  requiredMonthlyXp: number;
+  free: BattlePassRewardSlot;
+  premium: BattlePassRewardSlot;
+}
+
+export const BATTLE_PASS_TIERS: BattlePassTier[] = [
+  {
+    tier: 1,
+    requiredMonthlyXp: 60,
+    free: {
+      slotKey: "t1_free",
+      kind: "title",
+      itemId: "title_cacador",
+      title: "Título: Caçador de Meteoros",
+      subtitle: "Exiba no seu perfil espacial",
+      icon: "☄️",
+    },
+    premium: {
+      slotKey: "t1_premium",
+      kind: "avatar",
+      itemId: "avatar_mars_pilot",
+      title: "Avatar: Dino Astronauta",
+      subtitle: "T-Rex explorador com mochila a jato",
+      icon: "🦖",
+      previewImage: avatarKidAstrodinoImg,
+    },
+  },
+  {
+    tier: 2,
+    requiredMonthlyXp: 150,
+    free: {
+      slotKey: "t2_free",
+      kind: "avatar",
+      itemId: "avatar_astro_bot",
+      title: "Avatar: Astro-Robô",
+      subtitle: "Robô parceiro de super foco",
+      icon: "🤖",
+      previewImage: avatarKidAstrobotImg,
+    },
+    premium: {
+      slotKey: "t2_premium",
+      kind: "theme",
+      itemId: "theme_crystal",
+      title: "Tema: Planeta Cristal",
+      subtitle: "Visual azul-gelo de cristais cósmicos",
+      icon: "💎",
+    },
+  },
+  {
+    tier: 3,
+    requiredMonthlyXp: 260,
+    free: {
+      slotKey: "t3_free",
+      kind: "ship_trail",
+      itemId: "trail_turbo_cyan",
+      title: "Nave: Raio Turbo Azul",
+      subtitle: "Laser duplo e rastro elétrico no minigame",
+      icon: "⚡",
+    },
+    premium: {
+      slotKey: "t3_premium",
+      kind: "ship_trail",
+      itemId: "trail_rainbow",
+      title: "Nave: Plasma Arco-Íris",
+      subtitle: "Rastro prismático multicolorido no minigame",
+      icon: "🌈",
+    },
+  },
+  {
+    tier: 4,
+    requiredMonthlyXp: 380,
+    free: {
+      slotKey: "t4_free",
+      kind: "theme",
+      itemId: "theme_solar",
+      title: "Tema: Planeta Solar",
+      subtitle: "Visual quente de estrelas douradas",
+      icon: "☀️",
+    },
+    premium: {
+      slotKey: "t4_premium",
+      kind: "avatar",
+      itemId: "avatar_galaxy_ninja",
+      title: "Avatar: Ninja Galáctico",
+      subtitle: "Herói espacial com visor neon",
+      icon: "🥷",
+      previewImage: avatarKidGalaxyninjaImg,
+    },
+  },
+  {
+    tier: 5,
+    requiredMonthlyXp: 510,
+    free: {
+      slotKey: "t5_free",
+      kind: "chest",
+      itemId: "chest_xp_small",
+      title: "Baú Misterioso de XP",
+      subtitle: "Abra para ganhar +50 a +90 XP bônus!",
+      icon: "🎁",
+      chestMinXp: 50,
+      chestMaxXp: 90,
+    },
+    premium: {
+      slotKey: "t5_premium",
+      kind: "theme",
+      itemId: "theme_nebula",
+      title: "Tema: Nebulosa Noturna",
+      subtitle: "Modo escuro estrelado de nave",
+      icon: "🌌",
+    },
+  },
+  {
+    tier: 6,
+    requiredMonthlyXp: 650,
+    free: {
+      slotKey: "t6_free",
+      kind: "avatar",
+      itemId: "avatar_space_cat",
+      title: "Avatar: Gato Astronauta",
+      subtitle: "Felino veloz de outra galáxia",
+      icon: "🐱",
+      previewImage: avatarKidSpacecatImg,
+    },
+    premium: {
+      slotKey: "t6_premium",
+      kind: "ship_trail",
+      itemId: "trail_gold_stars",
+      title: "Nave: Estrelas Douradas",
+      subtitle: "Nave dourada com disparos de estrela",
+      icon: "⭐",
+    },
+  },
+  {
+    tier: 7,
+    requiredMonthlyXp: 800,
+    free: {
+      slotKey: "t7_free",
+      kind: "theme",
+      itemId: "theme_emerald",
+      title: "Tema: Floresta Estelar",
+      subtitle: "Planeta esmeralda vibrante",
+      icon: "🌿",
+    },
+    premium: {
+      slotKey: "t7_premium",
+      kind: "avatar",
+      itemId: "avatar_star_commander",
+      title: "Avatar: Capitão Estelar",
+      subtitle: "Herói de capa vermelha e patente dourada",
+      icon: "🌟",
+      previewImage: avatarKidCaptainImg,
+    },
+  },
+  {
+    tier: 8,
+    requiredMonthlyXp: 960,
+    free: {
+      slotKey: "t8_free",
+      kind: "ship_trail",
+      itemId: "trail_emerald",
+      title: "Nave: Esmeralda Cósmica",
+      subtitle: "Casco verde turbo com plasma",
+      icon: "💚",
+    },
+    premium: {
+      slotKey: "t8_premium",
+      kind: "theme",
+      itemId: "theme_supernova",
+      title: "Tema: Supernova Neon",
+      subtitle: "Modo escuro elétrico estilo arcade",
+      icon: "✨",
+    },
+  },
+  {
+    tier: 9,
+    requiredMonthlyXp: 1120,
+    free: {
+      slotKey: "t9_free",
+      kind: "avatar",
+      itemId: "avatar_alien_gamer",
+      title: "Avatar: Alien Gamer",
+      subtitle: "Campeão intergaláctico dos games",
+      icon: "👾",
+      previewImage: avatarKidAliengamerImg,
+    },
+    premium: {
+      slotKey: "t9_premium",
+      kind: "theme",
+      itemId: "theme_golden",
+      title: "Tema: Cometa Dourado",
+      subtitle: "Edição campeã azul-marinho e ouro",
+      icon: "🏆",
+    },
+  },
+  {
+    tier: 10,
+    requiredMonthlyXp: 1300,
+    free: {
+      slotKey: "t10_free",
+      kind: "title",
+      itemId: "title_lenda",
+      title: "Título: Lenda das Estrelas",
+      subtitle: "Coroa especial de fim de temporada",
+      icon: "👑",
+    },
+    premium: {
+      slotKey: "t10_premium",
+      kind: "avatar",
+      itemId: "avatar_cosmic_knight",
+      title: "Avatar: Cavaleiro Cósmico",
+      subtitle: "Armadura lendária com escudo estelar",
+      icon: "🛡️",
+      previewImage: avatarKidCosmicknightImg,
+    },
+  },
+];
+
+// Mystery Chest Loot Roller (used in Battle Pass chests and Minigame caught chests!)
+export interface MysteryChestResult {
+  xpBonus: number;
+  unlockedItem?: {
+    id: string;
+    label: string;
+    icon: string;
+    kind: "title" | "theme" | "ship_trail";
+  };
+}
+
+export function rollMysteryChestReward(
+  unlockedCosmetics: string[],
+  minXp = 35,
+  maxXp = 85
+): MysteryChestResult {
+  const owned = new Set(unlockedCosmetics);
+  const bonusPool: {
+    id: string;
+    label: string;
+    icon: string;
+    kind: "title" | "theme" | "ship_trail";
+  }[] = [
+    { id: "title_baus", label: "Título: Rei dos Baús", icon: "🧰", kind: "title" },
+    { id: "title_foco", label: "Título: Mestre do Foco", icon: "🎯", kind: "title" },
+    { id: "title_relampago", label: "Título: Explorador Relâmpago", icon: "⚡", kind: "title" },
+    { id: "title_guardiao", label: "Título: Guardião da Galáxia", icon: "🛡️", kind: "title" },
+    { id: "title_invicto", label: "Título: Comandante Invicto", icon: "🏆", kind: "title" },
+    { id: "theme_mars", label: "Tema: Turbo Marte", icon: "🪐", kind: "theme" },
+    { id: "trail_supernova", label: "Nave: Supernova Lendária", icon: "☄️", kind: "ship_trail" },
+  ];
+
+  const unowned = bonusPool.filter((item) => !owned.has(item.id));
+  const xpBonus = Math.floor(minXp + Math.random() * (maxXp - minXp + 1));
+
+  // 45% chance to also drop an unowned collectible bonus item from the chest!
+  if (unowned.length > 0 && Math.random() < 0.45) {
+    const picked = unowned[Math.floor(Math.random() * unowned.length)];
+    return { xpBonus, unlockedItem: picked };
+  }
+
+  return { xpBonus };
+}
+
+// --- Explorer Ranks (Driven by Total Career XP!) ---
 export interface ExplorerRank {
   level: number;
   title: string;
@@ -200,35 +773,30 @@ export const EXPLORER_RANKS: ExplorerRank[] = [
   { level: 10, title: "Lenda Intergaláctica", minPoints: 16000, insignia: "👑" },
 ];
 
-export function getExplorerRankProgress(totalPoints: number) {
+export function getExplorerRankProgress(totalXp: number) {
   let current = EXPLORER_RANKS[0];
   let next: ExplorerRank | null = EXPLORER_RANKS[1];
 
   for (let i = 0; i < EXPLORER_RANKS.length; i++) {
-    if (totalPoints >= EXPLORER_RANKS[i].minPoints) {
+    if (totalXp >= EXPLORER_RANKS[i].minPoints) {
       current = EXPLORER_RANKS[i];
       next = EXPLORER_RANKS[i + 1] || null;
     }
   }
 
   if (!next) {
-    return {
-      current,
-      next: null,
-      progressPercent: 100,
-      pointsToNext: 0,
-    };
+    return { current, next: null, progressPercent: 100, pointsToNext: 0 };
   }
 
   const span = next.minPoints - current.minPoints;
-  const gained = totalPoints - current.minPoints;
+  const gained = totalXp - current.minPoints;
   const progressPercent = Math.min(100, Math.max(0, Math.round((gained / span) * 100)));
 
   return {
     current,
     next,
     progressPercent,
-    pointsToNext: Math.max(0, next.minPoints - totalPoints),
+    pointsToNext: Math.max(0, next.minPoints - totalXp),
   };
 }
 
@@ -277,7 +845,7 @@ export function getMascotReaction(params: {
     return {
       mood: "celebrate",
       headline: "Todas as missões completas!",
-      speech: `Você zerou o dia inteiro, ${kidName}! A nave está brilhando no espaço!`,
+      speech: `Você zerou o dia inteiro, ${kidName}! Que tal testar sua nave no Minigame?`,
     };
   }
 
@@ -285,7 +853,7 @@ export function getMascotReaction(params: {
     return {
       mood: "excited",
       headline: "Tablet desbloqueado!",
-      speech: `Show de bola! Você atingiu a meta do dia. Que tal turbinar ainda mais seus pontos?`,
+      speech: `Show de bola! Você atingiu a meta do dia e ganhou XP pro Passe Espacial!`,
     };
   }
 
@@ -303,7 +871,7 @@ export function getMascotReaction(params: {
   return {
     mood: "encouraging",
     headline: `Pronto para decolar, ${kidName}?`,
-    speech: "Escolha sua primeira missão do dia ou ligue o Cronômetro de Foco para ganhar estrelas!",
+    speech: "Cumpra suas missões para ganhar Moedas reais e XP pro Passe de Batalha do mês!",
   };
 }
 
@@ -383,11 +951,11 @@ export function computeAchievements(params: {
     {
       id: "smart_saver",
       title: "Tesouro Estelar",
-      description: "Acumule 1.000 pontos disponíveis na carteira",
+      description: "Acumule 1.000 moedas disponíveis na carteira",
       icon: "🪙",
       tier: "gold",
       unlocked: currentPoints >= 1000 || totalPointsAllTime >= 5000,
-      progressLabel: `${currentPoints} pts agora`,
+      progressLabel: `${currentPoints} moedas agora`,
     },
     {
       id: "galaxy_5k",
@@ -428,4 +996,12 @@ export const BONUS_PRESET_ICONS = ["🌟", "🤝", "📚", "🧹", "❤️", "�
 export function getSpaceAvatarById(avatarId?: string): SpaceAvatarItem | undefined {
   if (!avatarId) return undefined;
   return SPACE_AVATARS.find((a) => a.id === avatarId);
+}
+
+export function getShipTrailById(trailId?: string): ShipTrailItem {
+  return SHIP_TRAILS.find((t) => t.id === trailId) || SHIP_TRAILS[0];
+}
+
+export function getProfileTitleById(titleId?: string): ProfileTitleItem {
+  return PROFILE_TITLES.find((t) => t.id === titleId) || PROFILE_TITLES[0];
 }

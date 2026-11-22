@@ -30,6 +30,8 @@ import {
   Gift,
   Settings,
   Timer,
+  Crown,
+  Gamepad2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import ParentApprovalsTab from "./ParentApprovalsTab";
@@ -39,7 +41,9 @@ import {
   LedgerSummary,
   PeriodPerformanceSummary,
   StreakAndCalendarData,
+  XpEconomySummary,
 } from "../lib/analyticsEngine";
+import { getSeasonDisplayNamePT } from "../lib/spaceCatalog";
 import { ConfirmDialogConfig } from "./FeedbackSystem";
 
 interface ParentPanelProps {
@@ -55,6 +59,7 @@ interface ParentPanelProps {
   ledger: LedgerSummary;
   calendarData: StreakAndCalendarData;
   periodPerf: PeriodPerformanceSummary;
+  xpEconomy: XpEconomySummary;
   onAddMission: (mission: Omit<Mission, "id" | "completed" | "completedSubtasks">) => void;
   onUpdateMission: (mission: Mission) => void;
   onDeleteMission: (missionId: string) => void;
@@ -99,6 +104,7 @@ export default function ParentPanel({
   ledger,
   calendarData,
   periodPerf,
+  xpEconomy,
   onAddMission,
   onUpdateMission,
   onDeleteMission,
@@ -129,7 +135,10 @@ export default function ParentPanel({
 
   const pendingApprovalsCount = approvals.filter((a) => a.status === "pending").length;
   const pendingRedemptionsCount = redemptions.filter(
-    (r) => r.status === "pending" && r.category !== "cosmetic"
+    (r) =>
+      r.status === "pending" &&
+      r.category !== "cosmetic" &&
+      r.category !== "battle_pass"
   ).length;
   const totalPendingBadge = pendingApprovalsCount + pendingRedemptionsCount;
 
@@ -171,6 +180,12 @@ export default function ParentPanel({
   // Kid Profile Settings State
   const [kidName, setKidName] = useState(profile.name);
   const [kidAvatar, setKidAvatar] = useState(profile.avatar);
+  const [battlePassPriceInput, setBattlePassPriceInput] = useState(
+    xpEconomy.battlePassPrice
+  );
+  const [dailyMinigameXpCapInput, setDailyMinigameXpCapInput] = useState(
+    xpEconomy.dailyMinigameXpCap
+  );
 
   // Password-protected reset state
   const [showResetPointsConfirm, setShowResetPointsConfirm] = useState(false);
@@ -181,6 +196,11 @@ export default function ParentPanel({
     setKidName(profile.name);
     setKidAvatar(profile.avatar);
   }, [profile.name, profile.avatar]);
+
+  useEffect(() => {
+    setBattlePassPriceInput(xpEconomy.battlePassPrice);
+    setDailyMinigameXpCapInput(xpEconomy.dailyMinigameXpCap);
+  }, [xpEconomy.battlePassPrice, xpEconomy.dailyMinigameXpCap]);
 
   // Mission Modal Helpers
   const openNewMissionModal = () => {
@@ -394,6 +414,16 @@ export default function ParentPanel({
     });
   };
 
+  const handleSavePassAndGameSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    const safePassPrice = Math.max(0, Math.min(5000, Math.round(Number(battlePassPriceInput) || 0)));
+    const safeDailyCap = Math.max(10, Math.min(1000, Math.round(Number(dailyMinigameXpCapInput) || 150)));
+    onUpdateKidProfile({
+      battlePassPrice: safePassPrice,
+      dailyMinigameXpCap: safeDailyCap,
+    });
+  };
+
   const subTabs: {
     id: ParentSubTab;
     label: string;
@@ -426,9 +456,10 @@ export default function ParentPanel({
           </h2>
           <p className="text-xs text-ink-muted mt-1 tabular-nums">
             Carteira de {profile.name}:{" "}
-            <strong className="font-mono text-ink">{profile.currentPoints} pts</strong> · Total
-            histórico: <span className="font-mono">{profile.totalPointsAllTime} pts</span> ·
-            Ofensiva: <span className="font-mono">{calendarData.currentStreak}d</span>
+            <strong className="font-mono text-ink">{profile.currentPoints} moedas</strong> · XP
+            Total: <span className="font-mono">{xpEconomy.totalXp} XP</span> · Passe:{" "}
+            <span className="font-mono">Patamar {xpEconomy.currentPassTier}/10</span> · Ofensiva:{" "}
+            <span className="font-mono">{calendarData.currentStreak}d</span>
           </p>
         </div>
 
@@ -718,6 +749,85 @@ export default function ParentPanel({
                 className="min-h-[44px] px-5 rounded-xl bg-brand hover:bg-brand-hover text-brand-ink text-xs font-semibold transition-colors"
               >
                 Salvar Perfil
+              </button>
+            </div>
+          </form>
+
+          {/* Battle Pass & Minigame Economy Settings */}
+          <form
+            onSubmit={handleSavePassAndGameSettings}
+            className="bg-surface border border-line rounded-2xl p-5 flex flex-col gap-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
+              <div className="flex items-center gap-2.5">
+                <Crown className="w-5 h-5 text-gold shrink-0" />
+                <div>
+                  <h3 className="font-display text-lg font-bold text-ink">
+                    Passe de Batalha &amp; Minigame
+                  </h3>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Defina o valor mensal em moedas do Passe Premium e o limite diário de XP no minigame da nave.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`text-xs font-bold whitespace-nowrap ${
+                  xpEconomy.hasPremiumPassThisMonth ? "text-success" : "text-ink-muted"
+                }`}
+              >
+                {getSeasonDisplayNamePT(xpEconomy.currentMonthKey)}:{" "}
+                {xpEconomy.hasPremiumPassThisMonth ? "Passe Premium Ativo" : "Trilha Gratuita"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-muted">
+                  Preço do Passe Premium do Mês (moedas)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={5000}
+                  step={10}
+                  value={battlePassPriceInput}
+                  onChange={(e) => setBattlePassPriceInput(Number(e.target.value))}
+                  className="min-h-[44px] bg-surface-subtle px-3.5 rounded-xl text-sm font-mono font-bold text-ink border border-line focus:border-brand focus:bg-surface outline-none"
+                  required
+                />
+                <span className="text-[11px] text-ink-muted">
+                  Cobrado apenas 1 vez por mês se o {profile.name} ativar a trilha Premium.
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
+                  <Gamepad2 className="w-3.5 h-3.5 text-brand" />
+                  Limite Diário de XP no Minigame
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  max={1000}
+                  step={10}
+                  value={dailyMinigameXpCapInput}
+                  onChange={(e) => setDailyMinigameXpCapInput(Number(e.target.value))}
+                  className="min-h-[44px] bg-surface-subtle px-3.5 rounded-xl text-sm font-mono font-bold text-ink border border-line focus:border-brand focus:bg-surface outline-none"
+                  required
+                />
+                <span className="text-[11px] text-ink-muted tabular-nums">
+                  Hoje no minigame: {xpEconomy.todayMinigameXp}/{xpEconomy.dailyMinigameXpCap} XP · Recorde:{" "}
+                  {profile.minigameHighScore || 0} pts
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end pt-1">
+              <button
+                type="submit"
+                className="min-h-[44px] px-5 rounded-xl bg-brand hover:bg-brand-hover text-brand-ink text-xs font-semibold transition-colors"
+              >
+                Salvar Regras do Passe &amp; Jogo
               </button>
             </div>
           </form>

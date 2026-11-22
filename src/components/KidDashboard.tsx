@@ -20,6 +20,9 @@ import {
   ArrowRight,
   Rocket,
   Sparkles,
+  Zap,
+  Crown,
+  Gamepad2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { ExplorerAvatar } from "./FeedbackSystem";
@@ -28,10 +31,16 @@ import {
   getExplorerRankProgress,
   getSpaceshipEvolution,
   getMascotReaction,
+  getProfileTitleById,
+  getSeasonDisplayNamePT,
   MASCOT_IMAGE,
   ASTROBOT_MASCOT_IMAGE,
 } from "../lib/spaceCatalog";
-import { formatDurationCompact, getLocalDateString } from "../lib/analyticsEngine";
+import {
+  XpEconomySummary,
+  formatDurationCompact,
+  getLocalDateString,
+} from "../lib/analyticsEngine";
 
 interface KidDashboardProps {
   missions: Mission[];
@@ -39,11 +48,14 @@ interface KidDashboardProps {
   profile: KidProfile;
   approvals: ApprovalRequest[];
   currentStreak: number;
+  xpEconomy: XpEconomySummary;
   onToggleSubtask: (missionId: string, subtaskIndex: number) => void;
   onCompleteMission: (missionId: string, focusSecondsSpent?: number) => void;
   onClaimTabletBonus?: () => void;
   onDismissFeedback?: (approvalId: string) => void;
   onNavigateToStore?: () => void;
+  onNavigateToPass?: () => void;
+  onNavigateToGame?: () => void;
 }
 
 const PERIOD_THEMES: Record<
@@ -85,11 +97,14 @@ export default function KidDashboard({
   profile,
   approvals = [],
   currentStreak,
+  xpEconomy,
   onToggleSubtask,
   onCompleteMission,
   onClaimTabletBonus,
   onDismissFeedback,
   onNavigateToStore,
+  onNavigateToPass,
+  onNavigateToGame,
 }: KidDashboardProps) {
   const [selectedPeriod, setSelectedPeriod] = useState<Period>(() => {
     const hour = new Date().getHours();
@@ -108,14 +123,21 @@ export default function KidDashboard({
     focusSeconds?: number;
   } | null>(null);
 
+  const careerXp = Math.max(xpEconomy.totalXp, profile.totalPointsAllTime || 0);
+
   const rankInfo = useMemo(
-    () => getExplorerRankProgress(profile.totalPointsAllTime || 0),
-    [profile.totalPointsAllTime]
+    () => getExplorerRankProgress(careerXp),
+    [careerXp]
   );
 
   const shipEvolution = useMemo(
-    () => getSpaceshipEvolution(profile.totalPointsAllTime || 0),
-    [profile.totalPointsAllTime]
+    () => getSpaceshipEvolution(careerXp),
+    [careerXp]
+  );
+
+  const activeTitle = useMemo(
+    () => getProfileTitleById(profile.activeTitleId),
+    [profile.activeTitleId]
   );
 
   // Recent unread parent feedback messages
@@ -305,9 +327,15 @@ export default function KidDashboard({
               </div>
 
               <div className="p-6 flex flex-col items-center gap-4">
-                <div className="flex items-center justify-center gap-2 text-gold font-display text-3xl font-bold tabular-nums">
-                  <Star className="w-8 h-8 fill-amber-400 text-amber-500" />
-                  <span>+{showCelebration.points} estrelas</span>
+                <div className="flex flex-wrap items-center justify-center gap-3 font-display text-2xl sm:text-3xl font-bold tabular-nums">
+                  <span className="text-gold flex items-center gap-1.5">
+                    <Star className="w-7 h-7 fill-amber-400 text-amber-500" />
+                    +{showCelebration.points} moedas
+                  </span>
+                  <span className="text-brand flex items-center gap-1 text-xl sm:text-2xl">
+                    <Zap className="w-6 h-6 fill-current" />
+                    +{showCelebration.points} XP
+                  </span>
                 </div>
 
                 {showCelebration.focusSeconds && showCelebration.focusSeconds > 0 ? (
@@ -317,7 +345,7 @@ export default function KidDashboard({
                 ) : null}
 
                 <p className="text-sm text-ink-muted font-medium leading-relaxed">
-                  Enviamos sua missão para os pais aprovarem e somarem na sua nave espacial!
+                  Enviamos sua missão para os pais aprovarem e somarem moedas reais e XP no seu Passe de Batalha!
                 </p>
 
                 <button
@@ -354,6 +382,9 @@ export default function KidDashboard({
                 <h1 className="font-display text-2xl sm:text-4xl font-bold text-white leading-tight truncate">
                   Olá, {profile.name}!
                 </h1>
+                <p className="text-xs font-bold text-sky-200 mt-0.5 truncate">
+                  {activeTitle.icon} {activeTitle.label}
+                </p>
               </div>
             </div>
 
@@ -386,37 +417,90 @@ export default function KidDashboard({
               </div>
             </div>
 
-            {/* Clean Unboxed Game Stat Strip */}
-            <div className="grid grid-cols-3 gap-3 pt-1">
-              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3 sm:p-3.5">
-                <p className="text-[11px] sm:text-xs font-bold text-blue-200">
-                  Minhas Estrelas
+            {/* Dual-Economy Game Stat Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3">
+                <p className="text-[11px] font-bold text-blue-200">
+                  Moedas Reais
                 </p>
-                <p className="font-display text-xl sm:text-2xl font-bold text-amber-300 mt-0.5 flex items-center gap-1.5 tabular-nums">
-                  <Star className="w-5 h-5 fill-amber-300 text-amber-300 shrink-0" />
+                <p className="font-display text-xl font-bold text-amber-300 mt-0.5 flex items-center gap-1.5 tabular-nums">
+                  <Star className="w-4 h-4 fill-amber-300 text-amber-300 shrink-0" />
                   {profile.currentPoints}
                 </p>
               </div>
 
-              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3 sm:p-3.5">
-                <p className="text-[11px] sm:text-xs font-bold text-blue-200">
+              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3">
+                <p className="text-[11px] font-bold text-blue-200">
+                  XP · Passe {xpEconomy.currentPassTier}/10
+                </p>
+                <p className="font-display text-xl font-bold text-sky-300 mt-0.5 flex items-center gap-1 tabular-nums">
+                  <Zap className="w-4 h-4 fill-sky-300 text-sky-300 shrink-0" />
+                  {xpEconomy.monthlyXp}
+                </p>
+              </div>
+
+              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3">
+                <p className="text-[11px] font-bold text-blue-200">
                   Ofensiva
                 </p>
-                <p className="font-display text-xl sm:text-2xl font-bold text-white mt-0.5 flex items-center gap-1.5 tabular-nums">
-                  <Flame className="w-5 h-5 text-orange-400 fill-orange-400 shrink-0" />
+                <p className="font-display text-xl font-bold text-white mt-0.5 flex items-center gap-1.5 tabular-nums">
+                  <Flame className="w-4 h-4 text-orange-400 fill-orange-400 shrink-0" />
                   {currentStreak}d
                 </p>
               </div>
 
-              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3 sm:p-3.5">
-                <p className="text-[11px] sm:text-xs font-bold text-blue-200">
+              <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3">
+                <p className="text-[11px] font-bold text-blue-200">
                   Hoje
                 </p>
-                <p className="font-display text-xl sm:text-2xl font-bold text-emerald-300 mt-0.5 tabular-nums">
+                <p className="font-display text-xl font-bold text-emerald-300 mt-0.5 tabular-nums">
                   {completedTodayList.length}/{missions.length}
                 </p>
               </div>
             </div>
+
+            {/* Quick Launch Row: Monthly Battle Pass & Spaceship Minigame */}
+            {(onNavigateToPass || onNavigateToGame) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {onNavigateToPass && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToPass}
+                    className={`btn-game min-h-[46px] px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-between gap-2 ${
+                      xpEconomy.unclaimedRewardsCount > 0
+                        ? "btn-game-gold"
+                        : "bg-white/15 hover:bg-white/20 text-white border border-white/25 shadow-[0_4px_0_0_rgba(15,23,42,0.35)]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Crown className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {xpEconomy.unclaimedRewardsCount > 0
+                          ? `Resgatar ${xpEconomy.unclaimedRewardsCount} item(ns) no Passe!`
+                          : `Passe · ${getSeasonDisplayNamePT(xpEconomy.currentMonthKey)}`}
+                      </span>
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                )}
+
+                {onNavigateToGame && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToGame}
+                    className="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_4px_0_0_#047857] min-h-[46px] px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Gamepad2 className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        Jogar Nave ({xpEconomy.remainingMinigameXpToday} XP livres)
+                      </span>
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Column: Evolving Spaceship Showcase Card */}
@@ -450,7 +534,7 @@ export default function KidDashboard({
                     {shipEvolution.current.name}
                   </h2>
                   <span className="text-[11px] font-mono font-bold text-sky-200 whitespace-nowrap tabular-nums">
-                    {profile.totalPointsAllTime} XP
+                    {careerXp} XP
                   </span>
                 </div>
               </div>
@@ -465,7 +549,7 @@ export default function KidDashboard({
                     : "Patente Máxima Galáctica!"}
                 </span>
                 <span className="text-amber-300 font-mono tabular-nums">
-                  {rankInfo.next ? `-${rankInfo.pointsToNext} pts` : "100%"}
+                  {rankInfo.next ? `-${rankInfo.pointsToNext} XP` : "100%"}
                 </span>
               </div>
               <div className="h-3.5 rounded-full bg-slate-950/60 overflow-hidden p-0.5">

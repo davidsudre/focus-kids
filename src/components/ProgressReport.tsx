@@ -5,6 +5,7 @@ import {
   LedgerSummary,
   PeriodPerformanceSummary,
   StreakAndCalendarData,
+  XpEconomySummary,
   formatShortDateBR,
 } from "../lib/analyticsEngine";
 import {
@@ -21,6 +22,7 @@ interface ProgressReportProps {
   ledger: LedgerSummary;
   calendarData: StreakAndCalendarData;
   periodPerf: PeriodPerformanceSummary;
+  xpEconomy: XpEconomySummary;
 }
 
 type LedgerFilter = "all" | "mission" | "bonus" | "spend";
@@ -56,31 +58,35 @@ export default function ProgressReport({
   ledger,
   calendarData,
   periodPerf,
+  xpEconomy,
 }: ProgressReportProps) {
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>("all");
   const [shipImgError, setShipImgError] = useState(false);
 
+  const careerXp = Math.max(xpEconomy.totalXp, profile.totalPointsAllTime || 0);
+  const bonusArcadeXp = xpEconomy.minigameXpTotal + xpEconomy.chestXpTotal;
+
   const rankInfo = useMemo(
-    () => getExplorerRankProgress(profile.totalPointsAllTime || 0),
-    [profile.totalPointsAllTime]
+    () => getExplorerRankProgress(careerXp),
+    [careerXp]
   );
 
   const shipEvolution = useMemo(
-    () => getSpaceshipEvolution(profile.totalPointsAllTime || 0),
-    [profile.totalPointsAllTime]
+    () => getSpaceshipEvolution(careerXp),
+    [careerXp]
   );
 
   const achievements = useMemo(
     () =>
       computeAchievements({
         approvedMissionsCount: ledger.approvedMissionsCount,
-        totalPointsAllTime: profile.totalPointsAllTime,
+        totalPointsAllTime: careerXp,
         currentPoints: profile.currentPoints,
         bestStreak: calendarData.bestStreak,
         focusSessionsCount: ledger.focusSessionsCount,
         bonusCount: ledger.bonusCount,
       }),
-    [ledger, profile.totalPointsAllTime, profile.currentPoints, calendarData.bestStreak]
+    [ledger, careerXp, profile.currentPoints, calendarData.bestStreak]
   );
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
@@ -93,7 +99,11 @@ export default function ProgressReport({
         if (ledgerFilter === "bonus")
           return entry.kind === "bonus" || entry.kind === "adjustment";
         if (ledgerFilter === "spend")
-          return entry.kind === "reward" || entry.kind === "cosmetic";
+          return (
+            entry.kind === "reward" ||
+            entry.kind === "cosmetic" ||
+            entry.kind === "battle_pass"
+          );
         return true;
       })
       .slice(0, 60);
@@ -116,7 +126,8 @@ export default function ProgressReport({
                 {rankInfo.current.title}
               </h1>
               <p className="text-xs sm:text-sm text-blue-100 font-bold mt-0.5 tabular-nums">
-                {profile.totalPointsAllTime} XP acumulados · {ledger.approvedMissionsCount} missões concluídas
+                {careerXp} XP de carreira · {ledger.approvedMissionsCount} missões
+                {bonusArcadeXp > 0 ? ` · +${bonusArcadeXp} XP na nave & baús` : ""}
               </p>
             </div>
           </div>
@@ -129,7 +140,7 @@ export default function ProgressReport({
                   : "Nível Máximo Alcançado!"}
               </span>
               <span className="font-mono text-amber-300 tabular-nums">
-                {rankInfo.next ? `Faltam ${rankInfo.pointsToNext} pts` : "100%"}
+                {rankInfo.next ? `Faltam ${rankInfo.pointsToNext} XP` : "100%"}
               </span>
             </div>
             <div className="h-4 rounded-full bg-slate-950/60 overflow-hidden p-0.5">
@@ -143,7 +154,7 @@ export default function ProgressReport({
           {/* 3-Stage Ship Evolution Progress Strip */}
           <div className="grid grid-cols-3 gap-2.5">
             {SPACESHIP_STAGES.map((stage) => {
-              const unlocked = (profile.totalPointsAllTime || 0) >= stage.minPoints;
+              const unlocked = careerXp >= stage.minPoints;
               const isCurrent = shipEvolution.current.id === stage.id;
               return (
                 <div
@@ -277,10 +288,10 @@ export default function ProgressReport({
             </div>
             <div>
               <h2 className="font-display text-xl font-bold text-ink">
-                Extrato Oficial de Estrelas
+                Extrato Oficial de Moedas
               </h2>
               <p className="text-xs font-bold text-ink-muted tabular-nums">
-                Saldo atual: {ledger.currentPoints} pts · Acumulado: {ledger.totalPointsAllTime} pts
+                Saldo atual: {ledger.currentPoints} moedas · Acumulado: {ledger.totalPointsAllTime} moedas
               </p>
             </div>
           </div>

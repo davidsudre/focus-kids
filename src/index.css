@@ -29,6 +29,7 @@
   --color-danger-soft: var(--theme-danger-soft);
 }
 
+/* 1. Galáxia Azul (Default Light) */
 :root,
 html[data-theme="lunar"] {
   --theme-canvas: #edf4ff;
@@ -57,6 +58,7 @@ html[data-theme="lunar"] {
   --hero-grad-to: #0ea5e9;
 }
 
+/* 2. Planeta Solar (Warm Light) */
 html[data-theme="solar"] {
   --theme-canvas: #fff7e8;
   --theme-surface: #ffffff;
@@ -84,6 +86,7 @@ html[data-theme="solar"] {
   --hero-grad-to: #f59e0b;
 }
 
+/* 3. Turbo Marte (Red-Orange Light) */
 html[data-theme="mars"] {
   --theme-canvas: #fdf2ee;
   --theme-surface: #ffffff;
@@ -111,6 +114,63 @@ html[data-theme="mars"] {
   --hero-grad-to: #f97316;
 }
 
+/* 4. Floresta Estelar (Emerald Cosmic Light) */
+html[data-theme="emerald"] {
+  --theme-canvas: #ecfdf5;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #d8f8e8;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #0a2b20;
+  --theme-ink-muted: #396253;
+  --theme-line: #b4e8d2;
+  --theme-brand: #059669;
+  --theme-brand-hover: #047857;
+  --theme-brand-deep: #065f46;
+  --theme-brand-soft: #d1fae5;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #b86c00;
+  --theme-gold-deep: #854d0e;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #0d9468;
+  --theme-success-deep: #046c4e;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #dc2626;
+  --theme-danger-deep: #991b1b;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #064e3b;
+  --hero-grad-via: #047857;
+  --hero-grad-to: #0ea5e9;
+}
+
+/* 5. Planeta Cristal (Cyan-Ice Light) */
+html[data-theme="crystal"] {
+  --theme-canvas: #ecfeff;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #d5f6fa;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #0b2638;
+  --theme-ink-muted: #3d6278;
+  --theme-line: #b0e5ef;
+  --theme-brand: #0284c7;
+  --theme-brand-hover: #0369a1;
+  --theme-brand-deep: #075985;
+  --theme-brand-soft: #e0f2fe;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #c27000;
+  --theme-gold-deep: #854d0e;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #0d9468;
+  --theme-success-deep: #046c4e;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #dc2626;
+  --theme-danger-deep: #991b1b;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #0c4a6e;
+  --hero-grad-via: #0284c7;
+  --hero-grad-to: #06b6d4;
+}
+
+/* 6. Nebulosa Noturna (Dark Mode) */
 html[data-theme="nebula"],
 html.dark {
   --theme-canvas: #0b142c;
@@ -137,6 +197,62 @@ html.dark {
   --hero-grad-from: #09122e;
   --hero-grad-via: #1d40af;
   --hero-grad-to: #0284c7;
+}
+
+/* 7. Supernova Neon (Electric Indigo Dark Mode) */
+html[data-theme="supernova"] {
+  --theme-canvas: #110d29;
+  --theme-surface: #1b1640;
+  --theme-surface-subtle: #262057;
+  --theme-surface-elevated: #231d50;
+  --theme-ink: #f5f3ff;
+  --theme-ink-muted: #b6b1de;
+  --theme-line: #3c347a;
+  --theme-brand: #6366f1;
+  --theme-brand-hover: #4f46e5;
+  --theme-brand-deep: #3730a3;
+  --theme-brand-soft: #2e2968;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #fbbf24;
+  --theme-gold-deep: #b45309;
+  --theme-gold-soft: #3b2d12;
+  --theme-success: #34d399;
+  --theme-success-deep: #047857;
+  --theme-success-soft: #0e3a2d;
+  --theme-danger: #fb7185;
+  --theme-danger-deep: #be123c;
+  --theme-danger-soft: #431826;
+  --hero-grad-from: #1e1b4b;
+  --hero-grad-via: #4f46e5;
+  --hero-grad-to: #06b6d4;
+}
+
+/* 8. Cometa Dourado (Royal Navy & Gold Dark Mode) */
+html[data-theme="golden"] {
+  --theme-canvas: #12151f;
+  --theme-surface: #1c2131;
+  --theme-surface-subtle: #272e44;
+  --theme-surface-elevated: #242a3d;
+  --theme-ink: #fffbeb;
+  --theme-ink-muted: #c9be9e;
+  --theme-line: #433c2a;
+  --theme-brand: #d97706;
+  --theme-brand-hover: #b45309;
+  --theme-brand-deep: #92400e;
+  --theme-brand-soft: #382c15;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #fcd34d;
+  --theme-gold-deep: #b45309;
+  --theme-gold-soft: #3f3112;
+  --theme-success: #34d399;
+  --theme-success-deep: #047857;
+  --theme-success-soft: #0f3a2d;
+  --theme-danger: #f87171;
+  --theme-danger-deep: #b91c1c;
+  --theme-danger-soft: #3f1820;
+  --hero-grad-from: #1e1b18;
+  --hero-grad-via: #854d0e;
+  --hero-grad-to: #d97706;
 }
 
 body {

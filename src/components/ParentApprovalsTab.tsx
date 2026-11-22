@@ -49,8 +49,10 @@ export default function ParentApprovalsTab({
     0
   );
 
-  // Exclude auto-delivered cosmetics from physical delivery queue
-  const familyRedemptions = redemptions.filter((r) => r.category !== "cosmetic");
+  // Exclude auto-delivered cosmetics and monthly Battle Pass activations from physical delivery queue
+  const familyRedemptions = redemptions.filter(
+    (r) => r.category !== "cosmetic" && r.category !== "battle_pass"
+  );
   const pendingRedemptions = familyRedemptions.filter((r) => r.status === "pending");
   const resolvedRedemptions = familyRedemptions
     .filter((r) => r.status !== "pending")
@@ -277,7 +279,7 @@ export default function ParentApprovalsTab({
                 Resgates de Prêmios da Família
               </h3>
               <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
-                {pendingRedemptions.length} aguardando entrega (itens do Hangar Espacial são entregues automaticamente)
+                {pendingRedemptions.length} aguardando entrega (Passe de Batalha e itens do Hangar são liberados automaticamente)
               </p>
             </div>
           </div>

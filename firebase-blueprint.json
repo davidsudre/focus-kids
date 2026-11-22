@@ -16,7 +16,7 @@
     },
     "Profile": {
       "title": "Profile",
-      "description": "Child explorer profile, active theme/avatar, dream goal, and synced ledger totals",
+      "description": "Child explorer profile, active theme/avatar/ship trail/title, Battle Pass state, minigame high score, and synced ledger totals",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -25,8 +25,16 @@
         "streak": { "type": "number" },
         "avatar": { "type": "string" },
         "dreamGoalRewardId": { "type": "string" },
-        "activeThemeId": { "type": "string", "enum": ["lunar", "solar", "mars", "nebula"] },
+        "activeThemeId": {
+          "type": "string",
+          "enum": ["lunar", "solar", "mars", "nebula", "emerald", "crystal", "supernova", "golden"]
+        },
         "activeAvatarId": { "type": "string" },
+        "activeShipTrailId": { "type": "string" },
+        "activeTitleId": { "type": "string" },
+        "minigameHighScore": { "type": "number" },
+        "battlePassPrice": { "type": "number" },
+        "dailyMinigameXpCap": { "type": "number" },
         "lastResetDate": { "type": "string" },
         "tabletBonusClaimedDate": { "type": "string" }
       },
@@ -97,9 +105,25 @@
       },
       "required": ["id", "timestamp", "date", "amount", "reason"]
     },
+    "XpEvent": {
+      "title": "XpEvent",
+      "description": "Immutable XP progression record from spaceship minigame sessions and mystery chests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "date": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "source": { "type": "string", "enum": ["minigame", "chest", "bonus"] },
+        "amount": { "type": "number" },
+        "label": { "type": "string" },
+        "icon": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "date", "monthKey", "source", "amount"]
+    },
     "Redemption": {
       "title": "Redemption",
-      "description": "Family reward redemption or Space Hangar cosmetic unlock",
+      "description": "Family reward redemption, legacy cosmetic unlock, or Monthly Battle Pass activation",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -108,7 +132,7 @@
         "rewardTitle": { "type": "string" },
         "cost": { "type": "number" },
         "status": { "type": "string", "enum": ["pending", "delivered", "rejected"] },
-        "category": { "type": "string", "enum": ["reward", "cosmetic"] }
+        "category": { "type": "string", "enum": ["reward", "cosmetic", "battle_pass"] }
       },
       "required": ["id", "rewardId", "cost", "status"]
     },
@@ -145,7 +169,7 @@
     },
     "profiles/{profileId}": {
       "schema": "Profile",
-      "description": "Child explorer profile and active customizations"
+      "description": "Child explorer profile, Battle Pass state, and active customizations"
     },
     "missions/{missionId}": {
       "schema": "Mission",
@@ -163,9 +187,13 @@
       "schema": "PointAdjustment",
       "description": "Extra bonuses and manual point adjustments"
     },
+    "xpEvents/{eventId}": {
+      "schema": "XpEvent",
+      "description": "Minigame and mystery chest XP progression log"
+    },
     "redemptions/{redemptionId}": {
       "schema": "Redemption",
-      "description": "Reward claims and Space Hangar cosmetic unlocks"
+      "description": "Reward claims and Monthly Battle Pass purchases"
     },
     "history/{dateId}": {
       "schema": "DailyStats",

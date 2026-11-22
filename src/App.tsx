@@ -11,6 +11,7 @@ import {
   ApprovalRequest,
   PointAdjustment,
   SpaceThemeId,
+  XpEvent,
 } from "./types";
 import {
   DEFAULT_MISSIONS,
@@ -22,6 +23,7 @@ import KidDashboard from "./components/KidDashboard";
 import RewardStore from "./components/RewardStore";
 import ProgressReport from "./components/ProgressReport";
 import ParentPanel from "./components/ParentPanel";
+import SpaceshipMinigame from "./components/SpaceshipMinigame";
 import LoginScreen from "./components/LoginScreen";
 import {
   ToastStack,
@@ -39,6 +41,8 @@ import {
   LogOut,
   Star,
   Rocket,
+  Gamepad2,
+  Zap,
 } from "lucide-react";
 import {
   collection,
@@ -58,20 +62,36 @@ import {
   playMissionSuccessSound,
   playPointsApprovedSound,
   playRewardClaimedSound,
+  playChestOpenSound,
 } from "./lib/sounds";
 import {
   computeLedgerSummary,
   computeStreakAndCalendar,
   computePeriodPerformance,
+  computeXpEconomy,
   getLocalDateString,
   getLocalDateStringFromISO,
   formatShortDateBR,
 } from "./lib/analyticsEngine";
+import {
+  BATTLE_PASS_TIERS,
+  BattlePassRewardSlot,
+  DARK_THEME_IDS,
+  MysteryChestResult,
+  getCurrentMonthKey,
+  getProfileTitleById,
+  getSeasonDisplayNamePT,
+  getShipTrailById,
+  rollMysteryChestReward,
+} from "./lib/spaceCatalog";
 
-type AppTab = "hoje" | "recompensas" | "progresso" | "pais";
+type AppTab = "hoje" | "recompensas" | "jogar" | "progresso" | "pais";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>("hoje");
+  const [storeInitialSection, setStoreInitialSection] = useState<
+    "pass" | "rewards" | "hangar"
+  >("pass");
 
   const [session, setSession] = useState<UserSession | null>(() => {
     try {
@@ -107,6 +127,7 @@ export default function App() {
   const [redemptions, setRedemptions] = useState<RedemptionLog[]>([]);
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [pointAdjustments, setPointAdjustments] = useState<PointAdjustment[]>([]);
+  const [xpEvents, setXpEvents] = useState<XpEvent[]>([]);
 
   // Hydration readiness flags (prevent premature ledger sync or reset before server state arrives)
   const [profileLoaded, setProfileLoaded] = useState(false);
@@ -335,6 +356,17 @@ export default function App() {
       (error) => console.error("Point adjustments subscription error:", error)
     );
 
+    const unsubXpEvents = onSnapshot(
+      collection(db, "xpEvents"),
+      (snapshot) => {
+        const list: XpEvent[] = [];
+        snapshot.forEach((d) => list.push(d.data() as XpEvent));
+        list.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        setXpEvents(list);
+      },
+      (error) => console.error("XP events subscription error:", error)
+    );
+
     return () => {
       unsubUsers();
       unsubMissions();
@@ -345,6 +377,7 @@ export default function App() {
       unsubRedemptions();
       unsubApprovals();
       unsubAdjustments();
+      unsubXpEvents();
     };
   }, []);
 
@@ -392,11 +425,17 @@ export default function App() {
     };
   }, [profile, ledgerReady, ledger, calendarData.currentStreak]);
 
-  // 3. Synchronize active Space Theme (`lunar` | `solar` | `mars` | `nebula`) with DOM tokens
+  // Dual Economy: Career XP + Monthly Battle Pass XP + Daily Minigame Cap
+  const xpEconomy = useMemo(
+    () => computeXpEconomy(approvals, pointAdjustments, xpEvents, effectiveProfile),
+    [approvals, pointAdjustments, xpEvents, effectiveProfile]
+  );
+
+  // 3. Synchronize active Space Theme (8 themes: 5 light + 3 dark) with DOM tokens
   useEffect(() => {
     const themeId: SpaceThemeId = effectiveProfile.activeThemeId || "lunar";
     document.documentElement.dataset.theme = themeId;
-    document.documentElement.classList.toggle("dark", themeId === "nebula");
+    document.documentElement.classList.toggle("dark", DARK_THEME_IDS.includes(themeId));
   }, [effectiveProfile.activeThemeId]);
 
   // 4. Auto-sync Firestore profile doc whenever ledger truth differs (self-healing points + real streak)
@@ -1006,66 +1045,285 @@ export default function App() {
     }
   };
 
-  const handleUnlockCosmetic = async (item: {
-    id: string;
-    title: string;
-    cost: number;
-    icon: string;
-    kind: "avatar" | "theme";
-    themeId?: SpaceThemeId;
-  }) => {
-    const currentUnlocked = new Set<string>([
-      "avatar_cadet",
-      "theme_lunar",
-      ...(effectiveProfile.unlockedCosmetics || []),
-    ]);
-    if (currentUnlocked.has(item.id)) return;
+  const handlePurchaseBattlePass = () => {
+    const currentMonthKey = xpEconomy.currentMonthKey;
+    const seasonLabel = getSeasonDisplayNamePT(currentMonthKey);
+    const price = xpEconomy.battlePassPrice;
 
-    if (effectiveProfile.currentPoints < item.cost) {
-      addToast("error", "Saldo insuficiente", "Acumule mais pontos para desbloquear este item.");
+    if (xpEconomy.hasPremiumPassThisMonth) {
+      addToast("info", "Passe Premium já ativo!", `Você já desbloqueou o Passe de ${seasonLabel}.`);
       return;
     }
 
-    try {
-      const redemption: RedemptionLog = {
-        id: `cos_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        timestamp: new Date().toISOString(),
-        rewardId: item.id,
-        rewardTitle: item.title,
-        rewardIcon: item.icon,
-        cost: item.cost,
-        kidName: effectiveProfile.name,
-        status: "delivered",
-        deliveredAt: new Date().toISOString(),
-        category: "cosmetic",
-        itemId: item.id,
-      };
-      await setDoc(doc(db, "redemptions", redemption.id), redemption);
+    if (effectiveProfile.currentPoints < price) {
+      addToast(
+        "error",
+        "Moedas insuficientes",
+        `Faltam ${price - effectiveProfile.currentPoints} moedas para ativar o Passe Premium de ${seasonLabel}.`
+      );
+      return;
+    }
 
-      currentUnlocked.add(item.id);
-      const profileUpdates: Partial<KidProfile> = {
-        unlockedCosmetics: Array.from(currentUnlocked),
-      };
-      if (item.kind === "avatar") {
-        profileUpdates.activeAvatarId = item.id;
-      } else if (item.kind === "theme" && item.themeId) {
-        profileUpdates.activeThemeId = item.themeId;
+    handleRequestConfirm({
+      title: `Ativar Passe Premium de ${seasonLabel}?`,
+      description: `Investimento único de ${price} moedas neste mês. Você libera instantaneamente todos os itens Premium (Avatares, Temas, Rastros da Nave, Títulos e Baús Misteriosos) conforme acumula XP!`,
+      confirmLabel: `Ativar por ${price} moedas`,
+      onConfirm: async () => {
+        try {
+          const redemption: RedemptionLog = {
+            id: `bp_${currentMonthKey}_${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            rewardId: `battle_pass_${currentMonthKey}`,
+            rewardTitle: `Passe de Batalha Premium (${seasonLabel})`,
+            rewardIcon: "👑",
+            cost: price,
+            kidName: effectiveProfile.name,
+            status: "delivered",
+            deliveredAt: new Date().toISOString(),
+            category: "battle_pass",
+            itemId: currentMonthKey,
+          };
+          await setDoc(doc(db, "redemptions", redemption.id), redemption);
+
+          const updatedMonths = Array.from(
+            new Set([...(effectiveProfile.premiumPassMonths || []), currentMonthKey])
+          );
+          await updateDoc(doc(db, "profiles", "bernardo"), {
+            premiumPassMonths: updatedMonths,
+          });
+
+          await syncAndRecalculatePoints();
+          await logActivity(
+            "battle_pass_purchased",
+            `Ativou o Passe de Batalha Premium de ${seasonLabel}`,
+            -price,
+            "👑"
+          );
+          playRewardClaimedSound();
+          addToast(
+            "celebration",
+            "Passe Premium Ativado!",
+            `A trilha dourada de ${seasonLabel} está liberada. Resgate seus prêmios!`
+          );
+        } catch (e) {
+          console.error("Purchase battle pass error:", e);
+          addToast("error", "Erro ao ativar o Passe", "Verifique sua conexão e tente novamente.");
+        }
+      },
+    });
+  };
+
+  const handleClaimPassReward = async (
+    tierNumber: number,
+    track: "free" | "premium",
+    slot: BattlePassRewardSlot
+  ): Promise<MysteryChestResult | null> => {
+    const tierObj = BATTLE_PASS_TIERS.find((t) => t.tier === tierNumber);
+    if (!tierObj) return null;
+
+    if (xpEconomy.monthlyXp < tierObj.requiredMonthlyXp) {
+      addToast(
+        "info",
+        "XP insuficiente",
+        `Alcance ${tierObj.requiredMonthlyXp} XP neste mês para liberar o Patamar ${tierNumber}.`
+      );
+      return null;
+    }
+
+    if (track === "premium" && !xpEconomy.hasPremiumPassThisMonth) {
+      addToast("info", "Trilha Premium", "Ative o Passe Premium deste mês para resgatar este item.");
+      return null;
+    }
+
+    const currentMonthKey = xpEconomy.currentMonthKey;
+    const claimKey = `${currentMonthKey}:${slot.slotKey}`;
+    const existingClaims = effectiveProfile.claimedPassRewards || [];
+    if (existingClaims.includes(claimKey)) {
+      return null;
+    }
+
+    const unlockedSet = new Set<string>([
+      "avatar_cadet",
+      "theme_lunar",
+      "trail_classic",
+      "title_cadet",
+      ...(effectiveProfile.unlockedCosmetics || []),
+    ]);
+
+    try {
+      const nextClaims = [...existingClaims, claimKey];
+
+      if (slot.kind === "chest") {
+        const result = rollMysteryChestReward(
+          Array.from(unlockedSet),
+          slot.chestMinXp ?? 40,
+          slot.chestMaxXp ?? 90
+        );
+        if (result.unlockedItem) {
+          unlockedSet.add(result.unlockedItem.id);
+        }
+
+        const chestEvent: XpEvent = {
+          id: `xp_chest_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          timestamp: new Date().toISOString(),
+          date: getLocalDateString(),
+          monthKey: currentMonthKey,
+          source: "chest",
+          amount: result.xpBonus,
+          label: `${slot.title} (Patamar ${tierNumber})`,
+          icon: "🎁",
+        };
+        await setDoc(doc(db, "xpEvents", chestEvent.id), chestEvent);
+        await updateDoc(doc(db, "profiles", "bernardo"), {
+          claimedPassRewards: nextClaims,
+          unlockedCosmetics: Array.from(unlockedSet),
+        });
+        await logActivity(
+          "battle_pass_claimed",
+          `Abriu ${slot.title} no Passe (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
+          0,
+          "🎁"
+        );
+        playChestOpenSound();
+        return result;
       }
 
-      await updateDoc(doc(db, "profiles", "bernardo"), profileUpdates);
-      await syncAndRecalculatePoints();
+      if (slot.itemId) {
+        unlockedSet.add(slot.itemId);
+      }
+
+      await updateDoc(doc(db, "profiles", "bernardo"), {
+        claimedPassRewards: nextClaims,
+        unlockedCosmetics: Array.from(unlockedSet),
+      });
       await logActivity(
-        "cosmetic_unlocked",
-        `Desbloqueou no Hangar Espacial: ${item.title}`,
-        -item.cost,
-        item.icon
+        "battle_pass_claimed",
+        `Resgatou no Passe (Patamar ${tierNumber}): ${slot.title}`,
+        0,
+        slot.icon
       );
-      playRewardClaimedSound();
-      addToast("celebration", "Desbloqueado e equipado!", `${item.title} já está ativo.`);
+      playPointsApprovedSound();
+      addToast(
+        "celebration",
+        "Item resgatado no Passe!",
+        `${slot.title} já foi enviado para o seu Hangar.`
+      );
+      return null;
     } catch (e) {
-      console.error("Unlock cosmetic error:", e);
-      addToast("error", "Erro ao desbloquear item", "Tente novamente em instantes.");
+      console.error("Claim pass reward error:", e);
+      addToast("error", "Erro ao resgatar item", "Verifique sua conexão e tente novamente.");
+      return null;
     }
+  };
+
+  const handleCompleteMinigameRun = async (payload: {
+    score: number;
+    meteorsDestroyed: number;
+    starsCollected: number;
+    chestsCaught: number;
+    rawXpEarned: number;
+  }): Promise<{ awardedXp: number; newRecord: boolean }> => {
+    const awardedXp = Math.max(
+      0,
+      Math.min(Math.round(payload.rawXpEarned), xpEconomy.remainingMinigameXpToday)
+    );
+    const prevRecord = effectiveProfile.minigameHighScore || 0;
+    const newRecord = payload.score > prevRecord;
+    const currentMonthKey = getCurrentMonthKey();
+
+    try {
+      if (awardedXp > 0) {
+        const xpEv: XpEvent = {
+          id: `xp_game_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          timestamp: new Date().toISOString(),
+          date: getLocalDateString(),
+          monthKey: currentMonthKey,
+          source: "minigame",
+          amount: awardedXp,
+          label: `Corrida de Meteoros (${payload.score} pts)`,
+          icon: "🚀",
+        };
+        await setDoc(doc(db, "xpEvents", xpEv.id), xpEv);
+      }
+
+      if (newRecord) {
+        await updateDoc(doc(db, "profiles", "bernardo"), {
+          minigameHighScore: payload.score,
+        });
+      }
+
+      if (awardedXp > 0 || newRecord) {
+        await logActivity(
+          "minigame_played",
+          `Jogou Corrida de Meteoros: ${payload.score} pts${awardedXp > 0 ? ` (+${awardedXp} XP)` : ""}${newRecord ? " · Novo Recorde!" : ""}`,
+          0,
+          "🚀"
+        );
+      }
+
+      if (newRecord && awardedXp > 0) {
+        addToast(
+          "celebration",
+          `Novo Recorde: ${payload.score} pts!`,
+          `Você ganhou +${awardedXp} XP para o seu Passe de Batalha!`
+        );
+      } else if (awardedXp > 0) {
+        addToast(
+          "success",
+          `+${awardedXp} XP conquistados!`,
+          "Seu Passe de Batalha e nível espacial subiram!"
+        );
+      }
+    } catch (e) {
+      console.error("Complete minigame run error:", e);
+    }
+
+    return { awardedXp, newRecord };
+  };
+
+  const handleOpenMinigameChest = async (): Promise<MysteryChestResult> => {
+    const unlockedSet = new Set<string>([
+      "avatar_cadet",
+      "theme_lunar",
+      "trail_classic",
+      "title_cadet",
+      ...(effectiveProfile.unlockedCosmetics || []),
+    ]);
+
+    const result = rollMysteryChestReward(Array.from(unlockedSet), 30, 75);
+    const currentMonthKey = getCurrentMonthKey();
+
+    try {
+      if (result.unlockedItem) {
+        unlockedSet.add(result.unlockedItem.id);
+        await updateDoc(doc(db, "profiles", "bernardo"), {
+          unlockedCosmetics: Array.from(unlockedSet),
+        });
+      }
+
+      const chestEvent: XpEvent = {
+        id: `xp_game_chest_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        timestamp: new Date().toISOString(),
+        date: getLocalDateString(),
+        monthKey: currentMonthKey,
+        source: "chest",
+        amount: result.xpBonus,
+        label: "Baú Espacial do Minigame",
+        icon: "🎁",
+      };
+      await setDoc(doc(db, "xpEvents", chestEvent.id), chestEvent);
+      await logActivity(
+        "battle_pass_claimed",
+        `Abriu Baú Espacial do Minigame (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
+        0,
+        "🎁"
+      );
+      playChestOpenSound();
+    } catch (e) {
+      console.error("Open minigame chest error:", e);
+    }
+
+    return result;
   };
 
   const handleEquipAvatar = async (avatarId: string) => {
@@ -1074,7 +1332,7 @@ export default function App() {
         activeAvatarId: avatarId,
       });
       playClickSound();
-      addToast("info", "Avatar equipado", "Seu novo traje espacial já está ativo.");
+      addToast("info", "Avatar equipado", "Seu novo personagem espacial já está ativo.");
     } catch (e) {
       console.error("Equip avatar error:", e);
     }
@@ -1086,9 +1344,35 @@ export default function App() {
         activeThemeId: themeId,
       });
       playClickSound();
-      addToast("info", "Tema espacial aplicado", "O visual do observatório foi atualizado.");
+      addToast("info", "Tema espacial aplicado", "O visual do painel foi atualizado.");
     } catch (e) {
       console.error("Equip theme error:", e);
+    }
+  };
+
+  const handleEquipShipTrail = async (trailId: string) => {
+    const trail = getShipTrailById(trailId);
+    try {
+      await updateDoc(doc(db, "profiles", "bernardo"), {
+        activeShipTrailId: trailId,
+      });
+      playClickSound();
+      addToast("info", "Pintura & Rastro equipados", `${trail.name} já está pronto no minigame da nave!`);
+    } catch (e) {
+      console.error("Equip ship trail error:", e);
+    }
+  };
+
+  const handleEquipTitle = async (titleId: string) => {
+    const titleObj = getProfileTitleById(titleId);
+    try {
+      await updateDoc(doc(db, "profiles", "bernardo"), {
+        activeTitleId: titleId,
+      });
+      playClickSound();
+      addToast("info", "Título equipado", `"${titleObj.label}" agora aparece no seu perfil!`);
+    } catch (e) {
+      console.error("Equip title error:", e);
     }
   };
 
@@ -1407,7 +1691,10 @@ export default function App() {
   const pendingPhysicalRedemptionsCount = useMemo(
     () =>
       redemptions.filter(
-        (r) => r.status === "pending" && r.category !== "cosmetic"
+        (r) =>
+          r.status === "pending" &&
+          r.category !== "cosmetic" &&
+          r.category !== "battle_pass"
       ).length,
     [redemptions]
   );
@@ -1446,9 +1733,16 @@ export default function App() {
     },
     {
       id: "recompensas",
-      label: "Loja & Hangar",
-      mobileLabel: "Loja",
+      label: "Passe & Loja",
+      mobileLabel: "Passe",
       icon: <ShoppingBag className="w-5 h-5" />,
+      badge: xpEconomy.unclaimedRewardsCount,
+    },
+    {
+      id: "jogar",
+      label: "Jogar",
+      mobileLabel: "Jogar",
+      icon: <Gamepad2 className="w-5 h-5" />,
     },
     {
       id: "progresso",
@@ -1522,20 +1816,35 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Balance Summary & Account Controls */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Dual-Economy Balance Summary & Account Controls */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => handleTabClick("recompensas")}
-              className="btn-game btn-game-gold min-h-[40px] px-3.5 rounded-2xl font-display text-sm font-bold flex items-center gap-1.5 tabular-nums whitespace-nowrap"
-              title="Saldo oficial de estrelas"
+              onClick={() => {
+                setStoreInitialSection("rewards");
+                handleTabClick("recompensas");
+              }}
+              className="btn-game btn-game-gold min-h-[40px] px-3 rounded-2xl font-display text-sm font-bold flex items-center gap-1.5 tabular-nums whitespace-nowrap"
+              title="Moedas Reais para prêmios da família"
             >
               <Star className="w-4 h-4 fill-current shrink-0" />
               <span>{effectiveProfile.currentPoints}</span>
-              <span className="text-xs hidden sm:inline">pts</span>
             </button>
 
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l-2 border-line">
+            <button
+              type="button"
+              onClick={() => {
+                setStoreInitialSection("pass");
+                handleTabClick("recompensas");
+              }}
+              className="btn-game btn-game-primary min-h-[40px] px-3 rounded-2xl font-display text-sm font-bold hidden sm:flex items-center gap-1 tabular-nums whitespace-nowrap"
+              title="XP do Passe de Batalha do Mês"
+            >
+              <Zap className="w-4 h-4 fill-current shrink-0" />
+              <span>{xpEconomy.monthlyXp} XP</span>
+            </button>
+
+            <div className="hidden lg:flex items-center gap-2 pl-2 border-l-2 border-line">
               {session.role === "kid" ? (
                 <ExplorerAvatar
                   activeAvatarId={effectiveProfile.activeAvatarId}
@@ -1548,7 +1857,7 @@ export default function App() {
                   {session.avatar}
                 </span>
               )}
-              <span className="text-xs font-bold text-ink max-w-[110px] truncate">
+              <span className="text-xs font-bold text-ink max-w-[100px] truncate">
                 {session.name}
               </span>
             </div>
@@ -1576,11 +1885,20 @@ export default function App() {
             profile={effectiveProfile}
             approvals={approvals}
             currentStreak={calendarData.currentStreak}
+            xpEconomy={xpEconomy}
             onToggleSubtask={handleToggleSubtask}
             onCompleteMission={handleCompleteMission}
             onClaimTabletBonus={handleClaimTabletBonus}
             onDismissFeedback={handleDismissFeedback}
-            onNavigateToStore={() => handleTabClick("recompensas")}
+            onNavigateToStore={() => {
+              setStoreInitialSection("rewards");
+              handleTabClick("recompensas");
+            }}
+            onNavigateToPass={() => {
+              setStoreInitialSection("pass");
+              handleTabClick("recompensas");
+            }}
+            onNavigateToGame={() => handleTabClick("jogar")}
           />
         )}
 
@@ -1588,11 +1906,29 @@ export default function App() {
           <RewardStore
             rewards={rewards}
             profile={effectiveProfile}
+            xpEconomy={xpEconomy}
+            initialSection={storeInitialSection}
             onClaimReward={handleClaimReward}
             onSetDreamGoal={handleSetDreamGoal}
-            onUnlockCosmetic={handleUnlockCosmetic}
+            onPurchaseBattlePass={handlePurchaseBattlePass}
+            onClaimPassReward={handleClaimPassReward}
             onEquipAvatar={handleEquipAvatar}
             onEquipTheme={handleEquipTheme}
+            onEquipShipTrail={handleEquipShipTrail}
+            onEquipTitle={handleEquipTitle}
+          />
+        )}
+
+        {activeTab === "jogar" && (
+          <SpaceshipMinigame
+            profile={effectiveProfile}
+            xpEconomy={xpEconomy}
+            onCompleteMinigameRun={handleCompleteMinigameRun}
+            onOpenMinigameChest={handleOpenMinigameChest}
+            onGoToHangar={() => {
+              setStoreInitialSection("hangar");
+              handleTabClick("recompensas");
+            }}
           />
         )}
 
@@ -1602,6 +1938,7 @@ export default function App() {
             ledger={ledger}
             calendarData={calendarData}
             periodPerf={periodPerf}
+            xpEconomy={xpEconomy}
           />
         )}
 
@@ -1619,6 +1956,7 @@ export default function App() {
             ledger={ledger}
             calendarData={calendarData}
             periodPerf={periodPerf}
+            xpEconomy={xpEconomy}
             onAddMission={handleAddMission}
             onUpdateMission={handleUpdateMission}
             onDeleteMission={handleDeleteMission}
@@ -1646,12 +1984,12 @@ export default function App() {
 
       {/* Mobile Bottom Tab Bar */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-md border-t-2 border-line px-2 py-1.5"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-md border-t-2 border-line px-1.5 py-1.5"
         aria-label="Navegação móvel"
       >
         <div
-          className={`max-w-md mx-auto grid gap-1.5 ${
-            navItems.length === 4 ? "grid-cols-4" : "grid-cols-3"
+          className={`max-w-md mx-auto grid gap-1 ${
+            navItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
           }`}
         >
           {navItems.map((item) => {

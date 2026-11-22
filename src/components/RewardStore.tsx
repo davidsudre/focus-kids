@@ -10,32 +10,42 @@ import {
   Palette,
   UserCircle2,
   Rocket,
+  Crown,
+  Flame,
+  Award,
+  Zap,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   SPACE_AVATARS,
   SPACE_THEMES,
   SPACESHIP_STAGES,
+  SHIP_TRAILS,
+  PROFILE_TITLES,
   getSpaceshipEvolution,
-  SpaceAvatarItem,
-  SpaceThemeItem,
+  BattlePassRewardSlot,
+  MysteryChestResult,
 } from "../lib/spaceCatalog";
+import { XpEconomySummary } from "../lib/analyticsEngine";
+import BattlePassView from "./BattlePassView";
 
 interface RewardStoreProps {
   rewards: Reward[];
   profile: KidProfile;
+  xpEconomy: XpEconomySummary;
+  initialSection?: "pass" | "rewards" | "hangar";
   onClaimReward: (rewardId: string, cost: number) => void;
   onSetDreamGoal: (rewardId: string) => void;
-  onUnlockCosmetic: (item: {
-    id: string;
-    title: string;
-    cost: number;
-    icon: string;
-    kind: "avatar" | "theme";
-    themeId?: SpaceThemeId;
-  }) => void;
+  onPurchaseBattlePass: () => void;
+  onClaimPassReward: (
+    tierNumber: number,
+    track: "free" | "premium",
+    slot: BattlePassRewardSlot
+  ) => Promise<MysteryChestResult | null>;
   onEquipAvatar: (avatarId: string) => void;
   onEquipTheme: (themeId: SpaceThemeId) => void;
+  onEquipShipTrail: (trailId: string) => void;
+  onEquipTitle: (titleId: string) => void;
 }
 
 const PERIODICITY_LABELS: Record<string, string> = {
@@ -49,33 +59,45 @@ const PERIODICITY_LABELS: Record<string, string> = {
 export default function RewardStore({
   rewards,
   profile,
+  xpEconomy,
+  initialSection = "pass",
   onClaimReward,
   onSetDreamGoal,
-  onUnlockCosmetic,
+  onPurchaseBattlePass,
+  onClaimPassReward,
   onEquipAvatar,
   onEquipTheme,
+  onEquipShipTrail,
+  onEquipTitle,
 }: RewardStoreProps) {
-  const [section, setSection] = useState<"rewards" | "hangar">("rewards");
+  const [section, setSection] = useState<"pass" | "rewards" | "hangar">(initialSection);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [successClaim, setSuccessClaim] = useState<{
     title: string;
     icon: string;
     cost: number;
-    isCosmetic?: boolean;
   } | null>(null);
 
-  const unlockedSet = new Set<string>([
-    "avatar_cadet",
-    "theme_lunar",
-    ...(profile.unlockedCosmetics || []),
-  ]);
+  const unlockedSet = useMemo(
+    () =>
+      new Set<string>([
+        "avatar_cadet",
+        "theme_lunar",
+        "trail_solar",
+        "title_piloto",
+        ...(profile.unlockedCosmetics || []),
+      ]),
+    [profile.unlockedCosmetics]
+  );
 
   const activeAvatarId = profile.activeAvatarId || "avatar_cadet";
   const activeThemeId: SpaceThemeId = profile.activeThemeId || "lunar";
+  const activeShipTrailId = profile.activeShipTrailId || "trail_solar";
+  const activeTitleId = profile.activeTitleId || "title_piloto";
 
   const shipEvolution = useMemo(
-    () => getSpaceshipEvolution(profile.totalPointsAllTime || 0),
-    [profile.totalPointsAllTime]
+    () => getSpaceshipEvolution(xpEconomy.totalXp),
+    [xpEconomy.totalXp]
   );
 
   const handleClaim = (reward: Reward) => {
@@ -89,57 +111,9 @@ export default function RewardStore({
     }
   };
 
-  const handleAvatarAction = (avatar: SpaceAvatarItem) => {
-    const isUnlocked = avatar.isDefault || unlockedSet.has(avatar.id);
-    if (isUnlocked) {
-      onEquipAvatar(avatar.id);
-      return;
-    }
-    if (profile.currentPoints >= avatar.cost) {
-      onUnlockCosmetic({
-        id: avatar.id,
-        title: `Avatar: ${avatar.name}`,
-        cost: avatar.cost,
-        icon: avatar.fallbackEmoji,
-        kind: "avatar",
-      });
-      setSuccessClaim({
-        title: `Avatar ${avatar.name}`,
-        icon: avatar.fallbackEmoji,
-        cost: avatar.cost,
-        isCosmetic: true,
-      });
-    }
-  };
-
-  const handleThemeAction = (theme: SpaceThemeItem) => {
-    const cosmeticKey = `theme_${theme.id}`;
-    const isUnlocked = theme.isDefault || unlockedSet.has(cosmeticKey);
-    if (isUnlocked) {
-      onEquipTheme(theme.id);
-      return;
-    }
-    if (profile.currentPoints >= theme.cost) {
-      onUnlockCosmetic({
-        id: cosmeticKey,
-        title: `Tema: ${theme.name}`,
-        cost: theme.cost,
-        icon: theme.isDark ? "🌌" : "🪐",
-        kind: "theme",
-        themeId: theme.id,
-      });
-      setSuccessClaim({
-        title: `Tema ${theme.name}`,
-        icon: theme.isDark ? "🌌" : "🪐",
-        cost: theme.cost,
-        isCosmetic: true,
-      });
-    }
-  };
-
   return (
     <div className="flex flex-col gap-6" id="reward-store-container">
-      {/* Victory Modal */}
+      {/* Real-Life Reward Victory Modal */}
       <AnimatePresence>
         {successClaim && (
           <motion.div
@@ -161,18 +135,12 @@ export default function RewardStore({
                 {successClaim.icon}
               </div>
               <div>
-                <p className="text-xs font-bold text-gold">
-                  {successClaim.isCosmetic
-                    ? "Desbloqueado no Hangar!"
-                    : "Prêmio Resgatado!"}
-                </p>
+                <p className="text-xs font-bold text-gold">Prêmio Real Resgatado!</p>
                 <h3 className="font-display text-2xl font-bold text-ink mt-1">
                   {successClaim.title}
                 </h3>
                 <p className="text-sm text-ink-muted mt-1.5 font-medium">
-                  {successClaim.isCosmetic
-                    ? `Equipado automaticamente por ${successClaim.cost} estrelas!`
-                    : `Enviado para os pais entregarem (${successClaim.cost} estrelas).`}
+                  Enviado para os pais entregarem ({successClaim.cost} moedas).
                 </p>
               </div>
               <button
@@ -187,58 +155,99 @@ export default function RewardStore({
         )}
       </AnimatePresence>
 
-      {/* Vibrant Shop & Hangar Hero Header */}
-      <section className="space-hero-bg space-stars-overlay rounded-3xl p-5 sm:p-7 text-white shadow-xl border-2 border-blue-900/30 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* Dual-Economy Header Strip */}
+      <section className="space-hero-bg space-stars-overlay rounded-3xl p-5 sm:p-6 text-white shadow-xl border-2 border-blue-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <p className="text-xs sm:text-sm font-bold text-amber-300">
-            Troque suas estrelas por conquistas
+            Moedas para prêmios reais · XP para evoluir o Passe!
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
-            Loja de Prêmios & Hangar
+            Passe Espacial, Loja & Hangar
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 mt-1 font-medium">
-            Resgate prêmios da família, marque sua Meta dos Sonhos ou equipe avatares incríveis.
+            Suas moedas ficam guardadas para prêmios de verdade ou para ativar o Passe Premium do mês.
           </p>
         </div>
 
-        <div className="bg-slate-950/30 border border-white/20 rounded-2xl px-5 py-3.5 flex items-center gap-3 shrink-0 self-start md:self-auto">
-          <div className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#b45309]">
-            <Star className="w-6 h-6 fill-current" />
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="bg-slate-950/30 border border-white/20 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#b45309]">
+              <Star className="w-5 h-5 fill-current" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-blue-200">Moedas Reais</p>
+              <p className="font-display text-xl font-bold text-amber-300 leading-none tabular-nums">
+                {profile.currentPoints}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-[11px] font-bold text-blue-200">Seu Saldo</p>
-            <p className="font-display text-2xl font-bold text-amber-300 leading-none tabular-nums">
-              {profile.currentPoints} pts
-            </p>
+
+          <div className="bg-slate-950/30 border border-white/20 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-sky-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#0369a1]">
+              <Zap className="w-5 h-5 fill-current" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-blue-200">XP do Mês</p>
+              <p className="font-display text-xl font-bold text-sky-200 leading-none tabular-nums">
+                {xpEconomy.monthlyXp} XP
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* 3D Section Switcher */}
-      <div className="grid grid-cols-2 gap-3 max-w-md">
+      <div className="grid grid-cols-3 gap-2.5 max-w-2xl">
+        <button
+          type="button"
+          onClick={() => setSection("pass")}
+          className={`btn-game min-h-[48px] px-3 sm:px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${
+            section === "pass" ? "btn-game-gold" : "btn-game-neutral"
+          }`}
+        >
+          <Crown className="w-4 h-4 shrink-0" />
+          <span>Passe do Mês</span>
+          {xpEconomy.unclaimedRewardsCount > 0 && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-danger text-white text-[11px] font-mono font-bold flex items-center justify-center tabular-nums">
+              {xpEconomy.unclaimedRewardsCount}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={() => setSection("rewards")}
-          className={`btn-game min-h-[48px] px-4 rounded-2xl text-sm font-display font-bold flex items-center justify-center gap-2 whitespace-nowrap ${
+          className={`btn-game min-h-[48px] px-3 sm:px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${
             section === "rewards" ? "btn-game-primary" : "btn-game-neutral"
           }`}
         >
-          <Gift className="w-5 h-5" />
-          Prêmios ({rewards.length})
+          <Gift className="w-4 h-4 shrink-0" />
+          <span>Prêmios ({rewards.length})</span>
         </button>
+
         <button
           type="button"
           onClick={() => setSection("hangar")}
-          className={`btn-game min-h-[48px] px-4 rounded-2xl text-sm font-display font-bold flex items-center justify-center gap-2 whitespace-nowrap ${
-            section === "hangar" ? "btn-game-gold" : "btn-game-neutral"
+          className={`btn-game min-h-[48px] px-3 sm:px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${
+            section === "hangar" ? "btn-game-primary" : "btn-game-neutral"
           }`}
         >
-          <Rocket className="w-5 h-5" />
-          Hangar Espacial
+          <Rocket className="w-4 h-4 shrink-0" />
+          <span>Meu Hangar</span>
         </button>
       </div>
 
-      {/* SECTION 1: FAMILY REWARDS */}
+      {/* SECTION 1: MONTHLY BATTLE PASS */}
+      {section === "pass" && (
+        <BattlePassView
+          profile={profile}
+          xpEconomy={xpEconomy}
+          onPurchaseBattlePass={onPurchaseBattlePass}
+          onClaimPassReward={onClaimPassReward}
+        />
+      )}
+
+      {/* SECTION 2: REAL-LIFE FAMILY REWARDS */}
       {section === "rewards" && (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {rewards.map((reward) => {
@@ -270,7 +279,6 @@ export default function RewardStore({
                       className={`btn-game min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap ${
                         isDreamGoal ? "btn-game-gold" : "btn-game-neutral"
                       }`}
-                      title="Definir como Meta dos Sonhos na tela inicial"
                     >
                       <Target className="w-3.5 h-3.5" />
                       {isDreamGoal ? "Meta Ativa" : "Favoritar"}
@@ -283,7 +291,7 @@ export default function RewardStore({
                     </h3>
                     <div className="flex items-center gap-2 text-xs font-bold text-ink-muted mt-1">
                       <span className="text-gold font-mono tabular-nums">
-                        {reward.cost} estrelas
+                        {reward.cost} moedas
                       </span>
                       {reward.periodicity && (
                         <>
@@ -310,7 +318,7 @@ export default function RewardStore({
                     <div>
                       <div className="flex justify-between text-[11px] font-bold text-ink-muted mb-1 tabular-nums">
                         <span>Progresso</span>
-                        <span>Faltam {missing} pts</span>
+                        <span>Faltam {missing} moedas</span>
                       </div>
                       <div className="h-3 rounded-full bg-surface-subtle border border-line overflow-hidden p-0.5">
                         <div
@@ -334,12 +342,12 @@ export default function RewardStore({
                     {canAfford ? (
                       <>
                         <Sparkles className="w-4 h-4" />
-                        Resgatar por {reward.cost} pts!
+                        Resgatar por {reward.cost} moedas!
                       </>
                     ) : (
                       <>
                         <Lock className="w-4 h-4" />
-                        Faltam {missing} estrelas
+                        Faltam {missing} moedas
                       </>
                     )}
                   </button>
@@ -350,10 +358,310 @@ export default function RewardStore({
         </section>
       )}
 
-      {/* SECTION 2: SPACE HANGAR (EVOLVING SHIPS + CARTOON AVATARS + THEMES) */}
+      {/* SECTION 3: SPACE HANGAR (UNLOCKED VIA BATTLE PASS & CHESTS — ZERO REAL COINS SPENT!) */}
       {section === "hangar" && (
         <div className="flex flex-col gap-8">
-          {/* 2A. Evolving Spaceship Lineup */}
+          {/* 3A. 8 Illustrated Game Avatars */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCircle2 className="w-5 h-5 text-brand" />
+                <h2 className="font-display text-xl font-bold text-ink">
+                  Personagens e Avatares (8)
+                </h2>
+              </div>
+              <p className="text-xs font-bold text-ink-muted">
+                Desbloqueie subindo XP no Passe do Mês — sem gastar suas moedas de prêmios!
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {SPACE_AVATARS.map((avatar) => {
+                const isUnlocked = avatar.isDefault || unlockedSet.has(avatar.id);
+                const isEquipped = activeAvatarId === avatar.id;
+                const imgKey = `av_${avatar.id}`;
+
+                return (
+                  <article
+                    key={avatar.id}
+                    className={`game-card rounded-3xl overflow-hidden flex flex-col justify-between ${
+                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                    }`}
+                  >
+                    <div className="relative aspect-square bg-slate-950 overflow-hidden">
+                      {!failedImages[imgKey] ? (
+                        <img
+                          src={avatar.image}
+                          alt={avatar.name}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [imgKey]: true }))
+                          }
+                          className={`w-full h-full object-cover ${
+                            isUnlocked ? "" : "grayscale opacity-65"
+                          }`}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-6xl bg-brand-soft">
+                          {avatar.fallbackEmoji}
+                        </div>
+                      )}
+                      {!isUnlocked && (
+                        <div className="absolute inset-x-0 bottom-0 bg-slate-950/80 px-3 py-2 text-center">
+                          <span className="text-[11px] font-bold text-amber-300 flex items-center justify-center gap-1">
+                            <Lock className="w-3 h-3" />
+                            {avatar.unlockHint}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                      <div>
+                        <h3 className="font-display text-lg font-bold text-ink">
+                          {avatar.name}
+                        </h3>
+                        <p className="text-xs text-ink-muted font-medium mt-0.5 leading-snug">
+                          {avatar.subtitle}
+                        </p>
+                      </div>
+
+                      {isEquipped ? (
+                        <div className="min-h-[44px] rounded-2xl bg-success-soft text-success border-2 border-success/30 font-display text-sm font-bold flex items-center justify-center gap-1.5">
+                          <Check className="w-4 h-4" />
+                          Equipado
+                        </div>
+                      ) : isUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => onEquipAvatar(avatar.id)}
+                          className="btn-game btn-game-primary w-full min-h-[44px] rounded-2xl text-sm font-display font-bold"
+                        >
+                          Usar Personagem
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSection("pass")}
+                          className="btn-game btn-game-neutral w-full min-h-[44px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                        >
+                          <Crown className="w-3.5 h-3.5 text-amber-500" />
+                          Ver no Passe
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3B. 6 Ship Trails & Laser Styles for Minigame */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2">
+              <Flame className="w-5 h-5 text-brand" />
+              <h2 className="font-display text-xl font-bold text-ink">
+                Pinturas e Rastros da Nave no Minigame (6)
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {SHIP_TRAILS.map((trail) => {
+                const isUnlocked = trail.isDefault || unlockedSet.has(trail.id);
+                const isEquipped = activeShipTrailId === trail.id;
+
+                return (
+                  <article
+                    key={trail.id}
+                    className={`game-card rounded-3xl p-4 flex flex-col justify-between gap-4 ${
+                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shrink-0 border-2 border-line"
+                        style={{
+                          background: `linear-gradient(135deg, ${trail.hullPrimary}, ${trail.thrusterColors[0]})`,
+                        }}
+                      >
+                        {trail.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-base font-bold text-ink">
+                          {trail.name}
+                        </h3>
+                        <p className="text-xs text-ink-muted font-medium mt-0.5 leading-snug">
+                          {trail.subtitle}
+                        </p>
+                        {!isUnlocked && (
+                          <p className="text-[11px] font-bold text-gold mt-1">
+                            {trail.unlockHint}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEquipped ? (
+                      <div className="min-h-[42px] rounded-2xl bg-success-soft text-success border-2 border-success/30 font-display text-sm font-bold flex items-center justify-center gap-1.5">
+                        <Check className="w-4 h-4" />
+                        Equipado na Nave
+                      </div>
+                    ) : isUnlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => onEquipShipTrail(trail.id)}
+                        className="btn-game btn-game-primary w-full min-h-[42px] rounded-2xl text-sm font-display font-bold"
+                      >
+                        Equipar na Nave
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSection("pass")}
+                        className="btn-game btn-game-neutral w-full min-h-[42px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Desbloquear no Passe
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3C. 8 Colorful Space Themes */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2">
+              <Palette className="w-5 h-5 text-brand" />
+              <h2 className="font-display text-xl font-bold text-ink">
+                Temas Espaciais Coloridos (8)
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {SPACE_THEMES.map((theme) => {
+                const isUnlocked = theme.isDefault || unlockedSet.has(theme.cosmeticKey);
+                const isEquipped = activeThemeId === theme.id;
+
+                return (
+                  <article
+                    key={theme.id}
+                    className={`game-card rounded-3xl p-4 flex flex-col justify-between gap-4 ${
+                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                    }`}
+                  >
+                    <div className="flex flex-col gap-3">
+                      <div className="h-14 rounded-2xl overflow-hidden border-2 border-line grid grid-cols-3">
+                        <div style={{ backgroundColor: theme.swatches[0] }} />
+                        <div style={{ backgroundColor: theme.swatches[1] }} />
+                        <div style={{ backgroundColor: theme.swatches[2] }} />
+                      </div>
+                      <div>
+                        <h3 className="font-display text-base font-bold text-ink">
+                          {theme.name}
+                        </h3>
+                        <p className="text-xs text-ink-muted font-medium mt-0.5">
+                          {theme.subtitle}
+                        </p>
+                        {!isUnlocked && (
+                          <p className="text-[11px] font-bold text-gold mt-1">
+                            {theme.unlockHint}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEquipped ? (
+                      <div className="min-h-[42px] rounded-2xl bg-success-soft text-success border-2 border-success/30 font-display text-sm font-bold flex items-center justify-center gap-1.5">
+                        <Check className="w-4 h-4" />
+                        Tema Ativo
+                      </div>
+                    ) : isUnlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => onEquipTheme(theme.id)}
+                        className="btn-game btn-game-primary w-full min-h-[42px] rounded-2xl text-sm font-display font-bold"
+                      >
+                        Aplicar Tema
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSection("pass")}
+                        className="btn-game btn-game-neutral w-full min-h-[42px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Ver no Passe
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3D. 8 Exclusive Profile Titles */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2">
+              <Award className="w-5 h-5 text-brand" />
+              <h2 className="font-display text-xl font-bold text-ink">
+                Títulos Exclusivos de Perfil (8)
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {PROFILE_TITLES.map((t) => {
+                const isUnlocked = t.isDefault || unlockedSet.has(t.id);
+                const isEquipped = activeTitleId === t.id;
+
+                return (
+                  <div
+                    key={t.id}
+                    className={`game-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${
+                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-10 h-10 rounded-xl bg-surface-subtle border border-line text-xl flex items-center justify-center shrink-0">
+                        {t.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-ink truncate">
+                          {t.label}
+                        </p>
+                        <p className="text-[11px] font-bold text-ink-muted truncate">
+                          {isUnlocked ? "Desbloqueado" : t.unlockHint}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isEquipped ? (
+                      <span className="text-xs font-bold text-success flex items-center gap-1">
+                        <Check className="w-4 h-4" />
+                        Exibindo no perfil
+                      </span>
+                    ) : isUnlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => onEquipTitle(t.id)}
+                        className="btn-game btn-game-primary w-full min-h-[38px] rounded-xl text-xs font-display font-bold"
+                      >
+                        Equipar Título
+                      </button>
+                    ) : (
+                      <span className="text-xs font-bold text-ink-muted flex items-center gap-1">
+                        <Lock className="w-3.5 h-3.5" />
+                        Bloqueado
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3E. 3-Stage Evolving Spaceship Lineup */}
           <section className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2">
               <Rocket className="w-5 h-5 text-brand" />
@@ -361,13 +669,10 @@ export default function RewardStore({
                 Evolução da Sua Nave Espacial
               </h2>
             </div>
-            <p className="text-xs sm:text-sm text-ink-muted font-medium -mt-2">
-              Sua nave evolui automaticamente de graça conforme você acumula pontos nas missões!
-            </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {SPACESHIP_STAGES.map((ship) => {
-                const isUnlocked = (profile.totalPointsAllTime || 0) >= ship.minPoints;
+                const isUnlocked = xpEconomy.totalXp >= ship.minPoints;
                 const isCurrent = shipEvolution.current.id === ship.id;
                 const imgKey = `ship_${ship.id}`;
 
@@ -436,171 +741,12 @@ export default function RewardStore({
                           </span>
                         ) : (
                           <span className="text-ink-muted tabular-nums">
-                            Faltam {Math.max(0, ship.minPoints - (profile.totalPointsAllTime || 0))} XP
+                            Faltam {Math.max(0, ship.minPoints - xpEconomy.totalXp)} XP
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 2B. Cartoon Game Avatars */}
-          <section className="flex flex-col gap-3.5">
-            <div className="flex items-center gap-2">
-              <UserCircle2 className="w-5 h-5 text-brand" />
-              <h2 className="font-display text-xl font-bold text-ink">
-                Personagens e Avatares
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {SPACE_AVATARS.map((avatar) => {
-                const isUnlocked = avatar.isDefault || unlockedSet.has(avatar.id);
-                const isEquipped = activeAvatarId === avatar.id;
-                const canAfford = profile.currentPoints >= avatar.cost;
-                const imgKey = `av_${avatar.id}`;
-
-                return (
-                  <article
-                    key={avatar.id}
-                    className={`game-card rounded-3xl overflow-hidden flex flex-col justify-between ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
-                    }`}
-                  >
-                    <div className="relative aspect-square bg-slate-950 overflow-hidden">
-                      {!failedImages[imgKey] ? (
-                        <img
-                          src={avatar.image}
-                          alt={avatar.name}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [imgKey]: true }))
-                          }
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-6xl bg-brand-soft">
-                          {avatar.fallbackEmoji}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
-                      <div>
-                        <h3 className="font-display text-lg font-bold text-ink">
-                          {avatar.name}
-                        </h3>
-                        <p className="text-xs text-ink-muted font-medium mt-0.5 leading-snug">
-                          {avatar.subtitle}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={!isUnlocked && !canAfford}
-                        onClick={() => handleAvatarAction(avatar)}
-                        className={`btn-game w-full min-h-[46px] rounded-2xl text-sm font-display font-bold flex items-center justify-center gap-1.5 ${
-                          isEquipped
-                            ? "bg-success-soft text-success border-2 border-success/30 cursor-default"
-                            : isUnlocked
-                            ? "btn-game-primary"
-                            : canAfford
-                            ? "btn-game-gold"
-                            : "bg-surface-subtle text-ink-muted border-2 border-line cursor-not-allowed"
-                        }`}
-                      >
-                        {isEquipped ? (
-                          <>
-                            <Check className="w-4 h-4" />
-                            Equipado
-                          </>
-                        ) : isUnlocked ? (
-                          "Usar Personagem"
-                        ) : (
-                          <>
-                            <Star className="w-4 h-4 fill-current" />
-                            Desbloquear ({avatar.cost})
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 2C. Space Themes */}
-          <section className="flex flex-col gap-3.5">
-            <div className="flex items-center gap-2">
-              <Palette className="w-5 h-5 text-brand" />
-              <h2 className="font-display text-xl font-bold text-ink">
-                Cores da Nave e Temas Espaciais
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {SPACE_THEMES.map((theme) => {
-                const cosmeticKey = `theme_${theme.id}`;
-                const isUnlocked = theme.isDefault || unlockedSet.has(cosmeticKey);
-                const isEquipped = activeThemeId === theme.id;
-                const canAfford = profile.currentPoints >= theme.cost;
-
-                return (
-                  <article
-                    key={theme.id}
-                    className={`game-card rounded-3xl p-4 flex flex-col justify-between gap-4 ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
-                    }`}
-                  >
-                    <div className="flex flex-col gap-3">
-                      <div className="h-16 rounded-2xl overflow-hidden border-2 border-line grid grid-cols-3">
-                        <div style={{ backgroundColor: theme.swatches[0] }} />
-                        <div style={{ backgroundColor: theme.swatches[1] }} />
-                        <div style={{ backgroundColor: theme.swatches[2] }} />
-                      </div>
-                      <div>
-                        <h3 className="font-display text-lg font-bold text-ink">
-                          {theme.name}
-                        </h3>
-                        <p className="text-xs text-ink-muted font-medium mt-0.5">
-                          {theme.subtitle}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={!isUnlocked && !canAfford}
-                      onClick={() => handleThemeAction(theme)}
-                      className={`btn-game w-full min-h-[46px] rounded-2xl text-sm font-display font-bold flex items-center justify-center gap-1.5 ${
-                        isEquipped
-                          ? "bg-success-soft text-success border-2 border-success/30 cursor-default"
-                          : isUnlocked
-                          ? "btn-game-primary"
-                          : canAfford
-                          ? "btn-game-gold"
-                          : "bg-surface-subtle text-ink-muted border-2 border-line cursor-not-allowed"
-                      }`}
-                    >
-                      {isEquipped ? (
-                        <>
-                          <Check className="w-4 h-4" />
-                          Tema Ativo
-                        </>
-                      ) : isUnlocked ? (
-                        "Aplicar Tema"
-                      ) : (
-                        <>
-                          <Star className="w-4 h-4 fill-current" />
-                          Desbloquear ({theme.cost})
-                        </>
-                      )}
-                    </button>
-                  </article>
                 );
               })}
             </div>

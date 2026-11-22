@@ -1,11 +1,19 @@
 import {
   ApprovalRequest,
+  KidProfile,
   LedgerEntry,
   Mission,
   Period,
   PointAdjustment,
   RedemptionLog,
+  XpEvent,
 } from "../types";
+import {
+  BATTLE_PASS_TIERS,
+  DEFAULT_BATTLE_PASS_PRICE,
+  DEFAULT_DAILY_MINIGAME_XP_CAP,
+  getCurrentMonthKey,
+} from "./spaceCatalog";
 
 export function getLocalDateString(dateObj: Date = new Date()): string {
   const year = dateObj.getFullYear();
@@ -106,23 +114,23 @@ export function computeLedgerSummary(
   let bonusCount = 0;
 
   for (const adj of pointAdjustments) {
-    const amt = Number(adj.amount) || 0;
-    if (amt >= 0) {
-      positiveAdjustmentsTotal += amt;
+    const amount = Number(adj.amount) || 0;
+    if (amount >= 0) {
+      positiveAdjustmentsTotal += amount;
       bonusCount++;
     } else {
-      negativeAdjustmentsTotal += Math.abs(amt);
+      negativeAdjustmentsTotal += Math.abs(amount);
     }
     entries.push({
       id: `adj_${adj.id}`,
       timestamp: adj.timestamp,
       date: adj.date || getLocalDateStringFromISO(adj.timestamp),
-      kind: amt >= 0 ? "bonus" : "adjustment",
+      kind: amount >= 0 ? "bonus" : "adjustment",
       title: adj.reason,
-      subtitle: amt >= 0 ? "Bônus especial dos pais" : "Ajuste registrado pelos pais",
-      amount: amt,
-      icon: adj.icon || (amt >= 0 ? "🌟" : "⚖️"),
-      actor: adj.createdByName,
+      subtitle: amount >= 0 ? "Bônus especial" : "Ajuste registrado",
+      amount,
+      icon: adj.icon || (amount >= 0 ? "🌟" : "⚖️"),
+      actor: adj.createdByName || "Pais",
     });
   }
 
@@ -131,20 +139,30 @@ export function computeLedgerSummary(
     if (r.status !== "rejected") {
       const cost = Number(r.cost) || 0;
       totalRedeemed += cost;
-      const isCosmetic = r.category === "cosmetic";
+      const kind: LedgerEntry["kind"] =
+        r.category === "battle_pass"
+          ? "battle_pass"
+          : r.category === "cosmetic"
+          ? "cosmetic"
+          : "reward";
+      const subtitle =
+        r.category === "battle_pass"
+          ? "Passe de Batalha Mensal"
+          : r.category === "cosmetic"
+          ? "Hangar Espacial"
+          : r.status === "delivered"
+          ? "Prêmio entregue"
+          : "Aguardando entrega";
+
       entries.push({
         id: `red_${r.id}`,
         timestamp: r.timestamp,
         date: getLocalDateStringFromISO(r.timestamp),
-        kind: isCosmetic ? "cosmetic" : "reward",
+        kind,
         title: r.rewardTitle,
-        subtitle: isCosmetic
-          ? "Desbloqueado no Hangar Espacial"
-          : r.status === "delivered"
-          ? "Prêmio entregue"
-          : "Aguardando entrega dos pais",
+        subtitle,
         amount: -cost,
-        icon: r.rewardIcon || (isCosmetic ? "🚀" : "🎁"),
+        icon: r.rewardIcon || "🎁",
         actor: r.kidName || "Bernardo",
       });
     }
@@ -171,46 +189,177 @@ export function computeLedgerSummary(
     focusSessionsCount,
     totalFocusMinutes: Math.round(totalFocusSeconds / 60),
     bonusCount,
-    hasLedgerData: approvals.length > 0 || pointAdjustments.length > 0,
+    hasLedgerData:
+      approvals.length > 0 || pointAdjustments.length > 0 || redemptions.length > 0,
     entries,
   };
 }
 
-export interface DailyActivitySummary {
-  date: string; // YYYY-MM-DD
-  points: number;
+// --- Dual Economy: Career XP, Monthly Battle Pass XP & Daily Minigame Cap ---
+export interface XpEconomySummary {
+  currentMonthKey: string;
+  totalXp: number; // Career XP (missions + positive bonuses + minigame + chests)
+  monthlyXp: number; // Current calendar month XP (drives Monthly Battle Pass)
+  minigameXpTotal: number;
+  chestXpTotal: number;
+  todayMinigameXp: number;
+  dailyMinigameXpCap: number;
+  remainingMinigameXpToday: number;
+  battlePassPrice: number;
+  hasPremiumPassThisMonth: boolean;
+  currentPassTier: number;
+  nextPassTierXp: number | null;
+  unclaimedRewardsCount: number;
+}
+
+export function computeXpEconomy(
+  approvals: ApprovalRequest[],
+  pointAdjustments: PointAdjustment[],
+  xpEvents: XpEvent[],
+  profile: KidProfile
+): XpEconomySummary {
+  const todayStr = getLocalDateString();
+  const currentMonthKey = getCurrentMonthKey();
+
+  let lifetimeTaskXp = 0;
+  let monthlyTaskXp = 0;
+
+  for (const a of approvals) {
+    if (a.status !== "approved") continue;
+    const pts = Number(a.points) || 0;
+    lifetimeTaskXp += pts;
+    const dateStr = a.date || getLocalDateStringFromISO(a.timestamp);
+    if (dateStr.startsWith(currentMonthKey)) {
+      monthlyTaskXp += pts;
+    }
+  }
+
+  for (const adj of pointAdjustments) {
+    const amount = Number(adj.amount) || 0;
+    if (amount <= 0) continue;
+    lifetimeTaskXp += amount;
+    const dateStr = adj.date || getLocalDateStringFromISO(adj.timestamp);
+    if (dateStr.startsWith(currentMonthKey)) {
+      monthlyTaskXp += amount;
+    }
+  }
+
+  let minigameXpTotal = 0;
+  let chestXpTotal = 0;
+  let monthlyEventXp = 0;
+  let todayMinigameXp = 0;
+
+  for (const ev of xpEvents) {
+    const amt = Math.max(0, Number(ev.amount) || 0);
+    if (ev.source === "minigame") {
+      minigameXpTotal += amt;
+      if (ev.date === todayStr) {
+        todayMinigameXp += amt;
+      }
+    } else if (ev.source === "chest") {
+      chestXpTotal += amt;
+    }
+    const evMonth = ev.monthKey || (ev.date ? ev.date.slice(0, 7) : "");
+    if (evMonth === currentMonthKey) {
+      monthlyEventXp += amt;
+    }
+  }
+
+  const totalXp = lifetimeTaskXp + minigameXpTotal + chestXpTotal;
+  const monthlyXp = monthlyTaskXp + monthlyEventXp;
+  const dailyMinigameXpCap =
+    typeof profile.dailyMinigameXpCap === "number" && profile.dailyMinigameXpCap >= 10
+      ? profile.dailyMinigameXpCap
+      : DEFAULT_DAILY_MINIGAME_XP_CAP;
+  const remainingMinigameXpToday = Math.max(0, dailyMinigameXpCap - todayMinigameXp);
+
+  const battlePassPrice =
+    typeof profile.battlePassPrice === "number" && profile.battlePassPrice >= 0
+      ? profile.battlePassPrice
+      : DEFAULT_BATTLE_PASS_PRICE;
+
+  const hasPremiumPassThisMonth = Boolean(
+    profile.premiumPassMonths?.includes(currentMonthKey)
+  );
+
+  let currentPassTier = 0;
+  let nextPassTierXp: number | null = BATTLE_PASS_TIERS[0].requiredMonthlyXp;
+  for (let i = 0; i < BATTLE_PASS_TIERS.length; i++) {
+    if (monthlyXp >= BATTLE_PASS_TIERS[i].requiredMonthlyXp) {
+      currentPassTier = BATTLE_PASS_TIERS[i].tier;
+      nextPassTierXp = BATTLE_PASS_TIERS[i + 1]?.requiredMonthlyXp ?? null;
+    }
+  }
+
+  const claimedSet = new Set(profile.claimedPassRewards || []);
+  let unclaimedRewardsCount = 0;
+  for (const t of BATTLE_PASS_TIERS) {
+    if (monthlyXp >= t.requiredMonthlyXp) {
+      const freeKey = `${currentMonthKey}:${t.free.slotKey}`;
+      if (!claimedSet.has(freeKey)) unclaimedRewardsCount++;
+      if (hasPremiumPassThisMonth) {
+        const premKey = `${currentMonthKey}:${t.premium.slotKey}`;
+        if (!claimedSet.has(premKey)) unclaimedRewardsCount++;
+      }
+    }
+  }
+
+  return {
+    currentMonthKey,
+    totalXp,
+    monthlyXp,
+    minigameXpTotal,
+    chestXpTotal,
+    todayMinigameXp,
+    dailyMinigameXpCap,
+    remainingMinigameXpToday,
+    battlePassPrice,
+    hasPremiumPassThisMonth,
+    currentPassTier,
+    nextPassTierXp,
+    unclaimedRewardsCount,
+  };
+}
+
+export interface DayActivitySummary {
+  date: string;
   missionsCount: number;
+  points: number;
+  focusSeconds: number;
   items: {
     id: string;
     title: string;
     icon: string;
     points: number;
     type: "mission" | "bonus";
-    feedback?: string;
     focusSeconds?: number;
+    feedback?: string;
   }[];
 }
+
+export type DailyActivitySummary = DayActivitySummary;
 
 export interface StreakAndCalendarData {
   currentStreak: number;
   bestStreak: number;
-  dailyMap: Record<string, DailyActivitySummary>;
+  dailyMap: Record<string, DayActivitySummary>;
   activeDaysCount: number;
-  consistency30Days: number; // percentage 0..100
+  consistency30Days: number;
 }
 
 export function computeStreakAndCalendar(
   approvals: ApprovalRequest[],
   pointAdjustments: PointAdjustment[]
 ): StreakAndCalendarData {
-  const dailyMap: Record<string, DailyActivitySummary> = {};
+  const dailyMap: Record<string, DayActivitySummary> = {};
 
-  const ensureDay = (dateStr: string) => {
+  const ensureDay = (dateStr: string): DayActivitySummary => {
     if (!dailyMap[dateStr]) {
       dailyMap[dateStr] = {
         date: dateStr,
-        points: 0,
         missionsCount: 0,
+        points: 0,
+        focusSeconds: 0,
         items: [],
       };
     }
@@ -222,21 +371,21 @@ export function computeStreakAndCalendar(
     const dateStr = a.date || getLocalDateStringFromISO(a.timestamp);
     if (!dateStr) continue;
     const day = ensureDay(dateStr);
-    day.points += Number(a.points) || 0;
     day.missionsCount += 1;
+    day.points += Number(a.points) || 0;
+    day.focusSeconds += Number(a.focusSecondsSpent) || 0;
     day.items.push({
       id: a.id,
       title: a.missionTitle,
       icon: a.missionIcon || "✨",
       points: Number(a.points) || 0,
       type: "mission",
-      feedback: a.parentFeedback,
       focusSeconds: a.focusSecondsSpent,
+      feedback: a.parentFeedback,
     });
   }
 
   for (const adj of pointAdjustments) {
-    if (adj.amount <= 0) continue;
     const dateStr = adj.date || getLocalDateStringFromISO(adj.timestamp);
     if (!dateStr) continue;
     const day = ensureDay(dateStr);
@@ -255,7 +404,6 @@ export function computeStreakAndCalendar(
     .map((d) => d.date)
     .sort();
 
-  // Calculate best streak across all active mission dates
   let bestStreak = 0;
   let running = 0;
   let prevDateObj: Date | null = null;
@@ -279,7 +427,6 @@ export function computeStreakAndCalendar(
     prevDateObj = currObj;
   }
 
-  // Calculate current streak counting backward from today (or yesterday if today not yet approved)
   const activeSet = new Set(activeMissionDates);
   const cursor = new Date();
   let currentStreak = 0;
@@ -292,7 +439,6 @@ export function computeStreakAndCalendar(
     cursor.setDate(cursor.getDate() - 1);
   }
 
-  // Consistency over last 30 days
   let activeInLast30 = 0;
   const check = new Date();
   for (let i = 0; i < 30; i++) {
