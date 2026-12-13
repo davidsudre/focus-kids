@@ -1,7 +1,7 @@
-import heroKidSpaceshipImg from "../assets/images/hero_kid_spaceship_1795354813431.jpg";
-import shipStage1CadetImg from "../assets/images/ship_stage1_cadet_1795354858575.jpg";
-import shipStage2TurboImg from "../assets/images/ship_stage2_turbo_1795354857522.jpg";
-import shipStage3GalacticImg from "../assets/images/ship_stage3_galactic_1795354859827.jpg";
+import heroChristmasSleighImg from "../assets/images/hero_christmas_sleigh_1797172741763.jpg";
+import sleighStage1CadetImg from "../assets/images/sleigh_stage1_cadet_1797172741827.jpg";
+import sleighStage2TurboImg from "../assets/images/sleigh_stage2_turbo_1797172746755.jpg";
+import sleighStage3LegendImg from "../assets/images/sleigh_stage3_legend_1797172744113.jpg";
 import avatarKidCadetImg from "../assets/images/avatar_kid_cadet_1795354861998.jpg";
 import avatarKidAstrobotImg from "../assets/images/avatar_kid_astrobot_1795354879771.jpg";
 import avatarKidCaptainImg from "../assets/images/avatar_kid_captain_1795354859852.jpg";
@@ -18,9 +18,10 @@ import avatarXmasPenguinImg from "../assets/images/avatar_xmas_penguin_179716824
 import avatarXmasGingerbreadImg from "../assets/images/avatar_xmas_gingerbread_1797168249991.jpg";
 import { BattlePassSeasonId, SpaceThemeId } from "../types";
 
-export const SPACE_HERO_IMAGE = heroKidSpaceshipImg;
-export const MASCOT_IMAGE = avatarKidCadetImg;
-export const ASTROBOT_MASCOT_IMAGE = avatarKidAstrobotImg;
+export const CHRISTMAS_HERO_IMAGE = heroChristmasSleighImg;
+export const SPACE_HERO_IMAGE = heroChristmasSleighImg;
+export const MASCOT_IMAGE = avatarXmasSantaImg;
+export const ASTROBOT_MASCOT_IMAGE = avatarXmasElfImg;
 
 export const DEFAULT_BATTLE_PASS_PRICE = 300;
 export const DEFAULT_DAILY_MINIGAME_XP_CAP = 150;
@@ -53,7 +54,7 @@ export function getSeasonDisplayNamePT(monthKey: string = getCurrentMonthKey()):
   return `Temporada de ${MONTH_NAMES_PT[idx]} ${year}`;
 }
 
-// --- 3-Stage Evolving Spaceships ---
+// --- 3-Stage Evolving Christmas Sleighs ---
 export interface SpaceshipStage {
   stage: number;
   id: string;
@@ -69,32 +70,32 @@ export const SPACESHIP_STAGES: SpaceshipStage[] = [
   {
     stage: 1,
     id: "ship_cadet",
-    name: "Foguete Cadete",
-    tagline: "Ágil, corajoso e pronto para as primeiras missões no espaço!",
+    name: "Trenó Cadete da Neve",
+    tagline: "Ágil, quentinho e pronto para as primeiras entregas no Polo Norte!",
     minLevel: 1,
     minPoints: 0,
-    image: shipStage1CadetImg,
-    powerStat: "Turbo Inicial · Níveis 1–3",
+    image: sleighStage1CadetImg,
+    powerStat: "Turbo de Gelo · Níveis 1–3",
   },
   {
     stage: 2,
     id: "ship_turbo",
-    name: "Caça Estelar Turbo",
-    tagline: "Turbinas duplas com asas velozes para atravessar planetas com anéis!",
+    name: "Trenó Turbo das Renas",
+    tagline: "Turbinas duplas com asas douradas e energia mágica das renas!",
     minLevel: 4,
     minPoints: 1600,
-    image: shipStage2TurboImg,
-    powerStat: "Propulsão Dupla · Níveis 4–6",
+    image: sleighStage2TurboImg,
+    powerStat: "Propulsão das Renas · Níveis 4–6",
   },
   {
     stage: 3,
     id: "ship_galactic",
-    name: "Nave Capitã Galáctica",
-    tagline: "Nave lendária de comando com escudo estelar e três motores de plasma!",
+    name: "Trenó Lendário do Noel",
+    tagline: "Trenó supremo de comando com escudo de aurora e três propulsores de Natal!",
     minLevel: 7,
     minPoints: 6500,
-    image: shipStage3GalacticImg,
-    powerStat: "Classe Lendária · Níveis 7–10",
+    image: sleighStage3LegendImg,
+    powerStat: "Classe Natalina Lendária · Níveis 7–10",
   },
 ];
 
@@ -376,8 +377,9 @@ export const SPACE_THEMES: SpaceThemeItem[] = [
     cosmeticKey: "theme_north_pole",
     name: "Polo Norte Nevado",
     subtitle: "Brilho de neve clara com vermelho natalino e pinheiro",
+    isDefault: true,
     isDark: false,
-    unlockHint: "Passe de Natal · Patamar 2",
+    unlockHint: "Tema de Natal grátis!",
     rarity: "natal",
     season: "christmas_2026",
     swatches: ["#f0f9ff", "#dc2626", "#059669"],
@@ -1242,6 +1244,7 @@ export function getExplorerRankProgress(totalXp: number) {
 
 export interface MascotReaction {
   mood: "celebrate" | "excited" | "encouraging" | "message";
+  speaker: "Capitão Noel" | "Elfo Byte";
   headline: string;
   speech: string;
 }
@@ -1268,50 +1271,56 @@ export function getMascotReaction(params: {
   if (justCompletedTitle) {
     return {
       mood: "celebrate",
-      headline: "Mandou super bem!",
-      speech: `Incrível, ${kidName}! "${justCompletedTitle}" foi concluída com sucesso!`,
+      speaker: "Capitão Noel",
+      headline: "Ho-Ho-Ho! Mandou super bem!",
+      speech: `Incrível, ${kidName}! "${justCompletedTitle}" turbina o Trenó do Noel com moedas e XP!`,
     };
   }
 
   if (unreadMessagesCount > 0) {
     return {
       mood: "message",
-      headline: "Recado novo dos pais!",
-      speech: `Opa, ${kidName}! Chegou um recado especial para você aqui embaixo!`,
+      speaker: "Elfo Byte",
+      headline: "Cartinha nova dos pais!",
+      speech: `Ei, ${kidName}! Chegou um recado especial de Natal dos pais aqui embaixo!`,
     };
   }
 
   if (totalMissionsCount > 0 && completedTodayCount >= totalMissionsCount) {
     return {
       mood: "celebrate",
-      headline: "Todas as missões completas!",
-      speech: `Você zerou o dia inteiro, ${kidName}! Que tal testar sua nave no Minigame?`,
+      speaker: "Capitão Noel",
+      headline: "Todas as missões do dia completas!",
+      speech: `Ho-Ho-Ho! Você zerou o dia, ${kidName}! Que tal enfrentar os chefões na Batalha de Neve?`,
     };
   }
 
   if (isTabletUnlocked) {
     return {
       mood: "excited",
-      headline: "Tablet desbloqueado!",
-      speech: `Show de bola! Você atingiu a meta do dia e ganhou XP pro Passe Espacial!`,
+      speaker: "Capitão Noel",
+      headline: "Tablet desbloqueado no Polo Norte!",
+      speech: `Espetacular, ${kidName}! Meta batida e mais XP garantido no Passe de Natal Galáctico!`,
     };
   }
 
   if (completedTodayCount > 0) {
     return {
       mood: "excited",
-      headline: "Motores aquecidos!",
+      speaker: "Elfo Byte",
+      headline: "Renas e turbinas aquecidas!",
       speech:
         currentStreak >= 3
-          ? `Já são ${completedTodayCount} missões hoje e ${currentStreak} dias seguidos na ofensiva!`
-          : `Boa, ${kidName}! Já concluiu ${completedTodayCount} de ${totalMissionsCount} missões hoje!`,
+          ? `Já são ${completedTodayCount} missões hoje e ${currentStreak} dias seguidos na ofensiva natalina!`
+          : `Mandando bem, ${kidName}! Já concluiu ${completedTodayCount} de ${totalMissionsCount} missões hoje!`,
     };
   }
 
   return {
     mood: "encouraging",
-    headline: `Pronto para decolar, ${kidName}?`,
-    speech: "Cumpra suas missões para ganhar Moedas reais e XP pro Passe de Batalha do mês!",
+    speaker: "Elfo Byte",
+    headline: `Bora decolar o Trenó, ${kidName}?`,
+    speech: "Cumpra suas missões para ganhar Moedas reais e XP pro Passe de Natal e evoluir o Trenó!",
   };
 }
 

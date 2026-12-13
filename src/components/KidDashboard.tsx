@@ -314,15 +314,15 @@ export default function KidDashboard({
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md game-card rounded-3xl overflow-hidden shadow-2xl text-center"
             >
-              <div className="space-hero-bg space-stars-overlay px-6 pt-7 pb-6 flex flex-col items-center gap-3 text-white">
+              <div className="christmas-hero-bg christmas-snow-overlay px-6 pt-7 pb-6 flex flex-col items-center gap-3 text-white">
                 <img
                   src={MASCOT_IMAGE}
-                  alt="Mascote comemorando"
+                  alt="Capitão Noel comemorando"
                   referrerPolicy="no-referrer"
                   className="w-24 h-24 rounded-3xl object-cover border-4 border-amber-300 shadow-xl"
                 />
                 <p className="text-xs font-bold text-amber-300">
-                  Missão Concluída!
+                  Ho-Ho-Ho! Missão Concluída!
                 </p>
                 <h3 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
                   {showCelebration.title}
@@ -364,10 +364,10 @@ export default function KidDashboard({
         )}
       </AnimatePresence>
 
-      {/* 1. VIBRANT SPACESHIP COMMAND HERO (Evolving Ship + Reactive Mascot + Arcade XP) */}
-      <section className="space-hero-bg space-stars-overlay rounded-3xl p-5 sm:p-7 text-white shadow-xl border-2 border-blue-900/30 overflow-hidden">
+      {/* 1. VIBRANT CHRISTMAS SLEIGH COMMAND HERO (Evolving Sleigh + Santa & Elf Reactive Mascots + Arcade XP) */}
+      <section className="christmas-hero-bg christmas-snow-overlay rounded-3xl p-5 sm:p-7 text-white shadow-xl border-2 border-red-900/35 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* Left Column: Explorer Identity, Mascot Speech & Key Game Stats */}
+          {/* Left Column: Explorer Identity, Santa/Elf Speech & Key Game Stats */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <div className="flex items-center gap-4">
               <div className="ring-4 ring-amber-300/90 rounded-2xl overflow-hidden shadow-lg shrink-0">
@@ -391,30 +391,33 @@ export default function KidDashboard({
               </div>
             </div>
 
-            {/* Reactive Mascot Speech Box */}
-            <div className="bg-white/14 backdrop-blur-md border border-white/25 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5">
+            {/* Reactive Santa & Elf Mascot Speech Box */}
+            <div className="bg-slate-950/30 backdrop-blur-md border border-white/25 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5">
               {!mascotImgFailed ? (
                 <img
                   src={
-                    mascotReaction.mood === "celebrate"
+                    mascotReaction.speaker === "Capitão Noel"
                       ? MASCOT_IMAGE
                       : ASTROBOT_MASCOT_IMAGE
                   }
-                  alt="Mascote espacial reagindo"
+                  alt={mascotReaction.speaker}
                   referrerPolicy="no-referrer"
                   onError={() => setMascotImgFailed(true)}
                   className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-amber-300 shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-blue-600 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">
-                  🤖
+                <div className="w-12 h-12 rounded-2xl bg-red-600 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">
+                  {mascotReaction.speaker === "Capitão Noel" ? "🎅" : "🧝"}
                 </div>
               )}
               <div className="min-w-0">
+                <p className="text-[11px] font-bold text-emerald-200 leading-none mb-0.5">
+                  {mascotReaction.speaker === "Capitão Noel" ? "🎅 Capitão Noel" : "🧝 Elfo Byte"}
+                </p>
                 <p className="font-display font-bold text-sm sm:text-base text-amber-300 leading-snug">
                   {mascotReaction.headline}
                 </p>
-                <p className="text-xs sm:text-sm text-blue-50 font-medium leading-snug mt-0.5">
+                <p className="text-xs sm:text-sm text-sky-50 font-medium leading-snug mt-0.5">
                   {mascotReaction.speech}
                 </p>
               </div>
@@ -505,12 +508,12 @@ export default function KidDashboard({
                   <button
                     type="button"
                     onClick={onNavigateToGame}
-                    className="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_4px_0_0_#047857] min-h-[46px] px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-between gap-2"
+                    className="btn-game bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_4px_0_0_#047857] min-h-[46px] px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-between gap-2"
                   >
                     <span className="flex items-center gap-2 truncate">
                       <Gamepad2 className="w-4 h-4 shrink-0" />
                       <span className="truncate">
-                        Jogar Nave ({xpEconomy.remainingMinigameXpToday} XP livres)
+                        Batalha de Neve ({xpEconomy.remainingMinigameXpToday} XP livres)
                       </span>
                     </span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
@@ -520,7 +523,7 @@ export default function KidDashboard({
             )}
           </div>
 
-          {/* Right Column: Evolving Spaceship Showcase Card */}
+          {/* Right Column: Evolving Santa Sleigh Showcase Card */}
           <div className="lg:col-span-5 flex flex-col gap-3">
             <motion.div
               animate={{ y: [0, -5, 0] }}
@@ -536,7 +539,7 @@ export default function KidDashboard({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-blue-950 text-amber-300 gap-2">
+                <div className="w-full h-full flex flex-col items-center justify-center bg-red-950 text-amber-300 gap-2">
                   <Rocket className="w-12 h-12" />
                   <span className="font-display font-bold">{shipEvolution.current.name}</span>
                 </div>
@@ -544,7 +547,7 @@ export default function KidDashboard({
 
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent p-4">
                 <p className="text-[11px] font-bold text-amber-300">
-                  Nave Atual · Estágio {shipEvolution.current.stage}/3
+                  Trenó Atual · Estágio {shipEvolution.current.stage}/3
                 </p>
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-tight">

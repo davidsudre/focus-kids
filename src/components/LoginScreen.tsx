@@ -10,16 +10,16 @@ import {
   Send,
   CheckCircle2,
   X,
-  Rocket,
   Clock,
   Award,
   Sparkles,
+  Snowflake,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { db } from "../firebase";
-import { playClickSound, playPointsApprovedSound } from "../lib/sounds";
+import { playClickSound, playChristmasJingleChime } from "../lib/sounds";
 import { doc, setDoc } from "firebase/firestore";
-import { SPACE_HERO_IMAGE, MASCOT_IMAGE } from "../lib/spaceCatalog";
+import { CHRISTMAS_HERO_IMAGE, MASCOT_IMAGE } from "../lib/spaceCatalog";
 
 interface LoginScreenProps {
   users: ManagedUser[];
@@ -67,7 +67,7 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
 
     if (foundUser) {
       if (foundUser.password === password.trim()) {
-        playPointsApprovedSound();
+        playChristmasJingleChime();
         onLogin({
           role: foundUser.role,
           name: foundUser.name,
@@ -84,7 +84,7 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
     }
 
     if (input === "bernardo" && password.trim() === "1234") {
-      playPointsApprovedSound();
+      playChristmasJingleChime();
       onLogin({
         role: "kid",
         name: "Bernardo",
@@ -141,7 +141,7 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
 
     try {
       await setDoc(doc(db, "users", id), newUser);
-      playPointsApprovedSound();
+      playChristmasJingleChime();
       onLogin({
         role: newUser.role,
         name: newUser.name,
@@ -170,32 +170,37 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
   return (
     <div className="min-h-screen w-full bg-canvas flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Visual Showcase: Vibrant Kid-Friendly Cartoon Spaceship */}
-        <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border-2 border-blue-900/40 space-hero-bg flex flex-col justify-between min-h-[300px] lg:min-h-[600px] shadow-xl">
+        {/* Left Visual Showcase: Vibrant Christmas Sleigh & North Pole Hero */}
+        <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border-2 border-red-900/40 christmas-hero-bg flex flex-col justify-between min-h-[300px] lg:min-h-[600px] shadow-xl">
           {!heroImgFailed ? (
             <img
-              src={SPACE_HERO_IMAGE}
-              alt="Nave espacial colorida estilo videogame voando entre planetas e estrelas douradas"
+              src={CHRISTMAS_HERO_IMAGE}
+              alt="Trenó espacial brilhante do Papai Noel voando sobre a vila nevada do Polo Norte sob a aurora boreal"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 space-hero-bg space-stars-overlay" />
+            <div className="absolute inset-0 christmas-hero-bg christmas-snow-overlay" />
           )}
 
           {/* Measured bottom scrim for WCAG AA text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#09122e]/95 via-[#09122e]/35 to-[#09122e]/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#091620]/95 via-[#091620]/40 to-[#7f1d1d]/25" />
 
           {/* Top Brand Lockup */}
           <div className="relative z-10 p-6 sm:p-7 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#b45309] shrink-0">
-                <Rocket className="w-6 h-6" />
+              <div className="w-11 h-11 rounded-2xl bg-red-600 text-amber-300 flex items-center justify-center shadow-[0_3px_0_0_#991b1b] border border-amber-300/60 shrink-0">
+                <Snowflake className="w-6 h-6" />
               </div>
-              <span className="font-display font-bold text-2xl tracking-tight text-white drop-shadow-sm whitespace-nowrap">
-                Focus Kids
-              </span>
+              <div className="leading-none">
+                <span className="font-display font-bold text-2xl tracking-tight text-white drop-shadow-sm whitespace-nowrap block">
+                  Focus Kids
+                </span>
+                <span className="text-[11px] font-bold text-amber-300 whitespace-nowrap">
+                  Especial de Natal
+                </span>
+              </div>
             </div>
 
             <button
@@ -211,42 +216,42 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
             </button>
           </div>
 
-          {/* Bottom Narrative + Mascot Cheer */}
+          {/* Bottom Narrative + Capitão Noel Cheer */}
           <div className="relative z-10 p-6 sm:p-8 flex flex-col gap-4 mt-auto">
             <div className="flex items-center gap-3.5">
               {!mascotImgFailed ? (
                 <img
                   src={MASCOT_IMAGE}
-                  alt="Mascote explorador espacial"
+                  alt="Capitão Noel Espacial"
                   referrerPolicy="no-referrer"
                   onError={() => setMascotImgFailed(true)}
                   className="w-14 h-14 rounded-2xl object-cover border-2 border-amber-300 shadow-lg shrink-0"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-2xl bg-blue-600 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">
-                  🧑‍🚀
+                <div className="w-14 h-14 rounded-2xl bg-red-600 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">
+                  🎅
                 </div>
               )}
               <div className="text-white">
                 <p className="text-xs font-bold text-amber-300">
-                  Aventura Espacial de Missões
+                  Polo Norte · Aventura de Natal
                 </p>
                 <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight text-white">
-                  Complete missões e evolua sua nave!
+                  Complete missões e evolua o Trenó do Noel!
                 </h1>
               </div>
             </div>
 
-            <p className="text-sm sm:text-base text-blue-100 leading-relaxed max-w-xl font-medium">
-              Ganhe estrelas em cada tarefa, ative o cronômetro de foco, colecione medalhas brilhantes e troque seus pontos por prêmios incríveis.
+            <p className="text-sm sm:text-base text-sky-100 leading-relaxed max-w-xl font-medium">
+              Ganhe moedas reais e XP em cada tarefa, enfrente chefões na Batalha de Neve e desbloqueie personagens natalinos no Passe Especial!
             </p>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-amber-200 pt-1">
-              <span>Naves que evoluem</span>
+              <span>Trenó que evolui</span>
               <span aria-hidden="true">·</span>
-              <span>Cronômetro de foco</span>
+              <span>Batalha de Neve com Chefões</span>
               <span aria-hidden="true">·</span>
-              <span>Loja de prêmios & avatares</span>
+              <span>Passe de Natal grátis por XP</span>
             </div>
           </div>
         </div>
@@ -257,21 +262,21 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
             <div className="mb-6">
               <p className="text-xs font-bold text-brand">
                 {mode === "login"
-                  ? "Portal de Embarque"
+                  ? "Estação Polo Norte"
                   : mode === "signup"
                   ? "Nova Conta de Responsável"
                   : "Recuperação de Acesso"}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink mt-1">
                 {mode === "login"
-                  ? "Pronto para decolar?"
+                  ? "Pronto para decolar o Trenó?"
                   : mode === "signup"
                   ? "Criar conta da família"
                   : "Recuperar minha senha"}
               </h2>
               <p className="text-sm text-ink-muted mt-1.5 font-medium">
                 {mode === "login"
-                  ? "Entre com seu usuário para acessar suas missões ou o painel dos pais."
+                  ? "Entre com seu usuário para cumprir missões de Natal ou acessar o painel dos pais."
                   : mode === "signup"
                   ? "Cadastre um responsável para acompanhar e aprovar as missões."
                   : "Informe o e-mail ou nome de usuário para receber ajuda."}
@@ -338,8 +343,8 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
                   disabled={loading}
                   className="btn-game btn-game-primary w-full min-h-[52px] rounded-2xl text-base font-display font-bold mt-2 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  <Rocket className="w-5 h-5" />
-                  {loading ? "Decolando..." : "Entrar na Nave"}
+                  <Snowflake className="w-5 h-5" />
+                  {loading ? "Aquecendo o Trenó..." : "Entrar no Polo Norte"}
                 </button>
               </form>
             )}
@@ -570,10 +575,10 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
                   </div>
                   <div>
                     <h4 className="font-display font-bold text-ink">
-                      2. Evolua sua nave e ganhe medalhas
+                      2. Evolua o Trenó e vença Chefões de Neve
                     </h4>
                     <p className="text-xs text-ink-muted mt-0.5 leading-relaxed font-medium">
-                      Os pais aprovam as missões com recados de incentivo. Cada ponto aprovado sobe seu nível e evolui sua nave espacial!
+                      Os pais aprovam as missões com recados de incentivo. Cada XP evolui o Trenó do Noel e libera itens no Passe de Natal!
                     </p>
                   </div>
                 </div>
@@ -584,10 +589,10 @@ export default function LoginScreen({ users, onLogin }: LoginScreenProps) {
                   </div>
                   <div>
                     <h4 className="font-display font-bold text-ink">
-                      3. Troque estrelas na Loja & Hangar
+                      3. Troque moedas por Prêmios Reais
                     </h4>
                     <p className="text-xs text-ink-muted mt-0.5 leading-relaxed font-medium">
-                      Resgate prêmios reais da família, acompanhe sua Meta dos Sonhos e desbloqueie avatares e temas espaciais.
+                      Suas moedas ficam protegidas para prêmios da família, enquanto o XP destrava avatares, temas e rastros no Hangar.
                     </p>
                   </div>
                 </div>

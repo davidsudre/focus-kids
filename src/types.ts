@@ -142,6 +142,7 @@ export interface XpEvent {
   icon: string;
   arenaMode?: 'classic' | 'christmas';
   seasonId?: BattlePassSeasonId;
+  bossesDefeated?: number;
 }
 
 export interface KidProfile {
@@ -163,6 +164,7 @@ export interface KidProfile {
   claimedPassRewards?: string[]; // e.g. ['2026-11:t1_free', 'christmas_2026:xmas_t1_free']
   activePassId?: BattlePassSeasonId;
   christmas2026StartAt?: string; // ISO timestamp marking fresh independent XP start for Natal Galáctico
+  holidayThemeApplied?: boolean; // Marks one-time holiday default theme activation
   minigameHighScore?: number;
   battlePassPrice?: number; // Editable by parents (default 300)
   dailyMinigameXpCap?: number; // Editable by parents (default 150)

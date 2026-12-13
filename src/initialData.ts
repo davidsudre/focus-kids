@@ -162,5 +162,6 @@ export const DEFAULT_PROFILE: KidProfile = {
   currentPoints: 2410,
   streak: 5,
   totalPointsAllTime: 6990,
-  avatar: "🧑‍🚀" // Space Explorer avatar! Kids love it.
+  avatar: "🧑‍🚀",
+  activeThemeId: "north_pole",
 };

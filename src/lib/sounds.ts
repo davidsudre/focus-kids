@@ -1,4 +1,4 @@
-// Synth engine using Web Audio API for Focus Kids + Spaceship Arcade Minigame FX
+// Synth engine using Web Audio API for Focus Kids + Holiday Sleigh Bells & Snowball Boss Minigame FX
 
 let audioCtx: AudioContext | null = null;
 let soundEnabled = true;
@@ -6,7 +6,8 @@ let soundEnabled = true;
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioContextClass =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (AudioContextClass) {
       audioCtx = new AudioContextClass();
     }
@@ -25,91 +26,92 @@ export function isSoundEnabled(): boolean {
   return soundEnabled;
 }
 
+// Gentle holiday sleigh-bell shimmer tap for UI clicks
 export function playClickSound() {
   if (!soundEnabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(300, now);
-  osc.frequency.exponentialRampToValueAtTime(150, now + 0.08);
-
-  gain.gain.setValueAtTime(0.04, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + 0.09);
+  const freqs = [1318.5, 1975.5]; // subtle E6 + B6 bell shimmer
+  freqs.forEach((f, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(f, now);
+    gain.gain.setValueAtTime(idx === 0 ? 0.028 : 0.016, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  });
 }
 
+// Bright holiday sleigh-bell pop when checking off a subtask
 export function playSubtaskPopSound() {
   if (!soundEnabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(523.25, now);
-  osc.frequency.exponentialRampToValueAtTime(880, now + 0.05);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(1200, now);
-
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + 0.15);
+  const notes = [880, 1318.5];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + i * 0.045;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.055, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.16);
+  });
 }
 
+// Short joyful Jingle Bells celesta motif on completing a mission!
 export function playMissionSuccessSound() {
   if (!soundEnabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const notes = [261.63, 329.63, 392.0, 493.88, 523.25];
+  // E5 - E5 - E5 - G5 - C5 - D5 - E5 (short crisp holiday jingle!)
+  const motif = [
+    { freq: 659.25, offset: 0.0, dur: 0.14 },
+    { freq: 659.25, offset: 0.11, dur: 0.14 },
+    { freq: 659.25, offset: 0.22, dur: 0.2 },
+    { freq: 783.99, offset: 0.36, dur: 0.16 },
+    { freq: 523.25, offset: 0.48, dur: 0.14 },
+    { freq: 587.33, offset: 0.58, dur: 0.14 },
+    { freq: 659.25, offset: 0.69, dur: 0.42 },
+  ];
 
-  notes.forEach((freq, index) => {
+  motif.forEach(({ freq, offset, dur }) => {
     const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
     const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    const startTime = now + index * 0.07;
-    const duration = 0.8;
+    const start = now + offset;
 
     osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, startTime);
-    osc.frequency.linearRampToValueAtTime(freq + 4, startTime + duration / 2);
-    osc.frequency.linearRampToValueAtTime(freq, startTime + duration);
+    osc.frequency.setValueAtTime(freq, start);
+    overtone.type = "triangle";
+    overtone.frequency.setValueAtTime(freq * 2, start);
 
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1000, startTime);
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.05, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
-    gain.gain.setValueAtTime(0, startTime);
-    gain.gain.linearRampToValueAtTime(0.05, startTime + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-
-    osc.connect(filter);
-    filter.connect(gain);
+    osc.connect(gain);
+    overtone.connect(gain);
     gain.connect(ctx.destination);
 
-    osc.start(startTime);
-    osc.stop(startTime + duration + 0.1);
+    osc.start(start);
+    overtone.start(start);
+    osc.stop(start + dur + 0.04);
+    overtone.stop(start + dur + 0.04);
   });
 }
 
@@ -119,19 +121,19 @@ export function playPointsApprovedSound() {
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+  const scale = [523.25, 659.25, 783.99, 1046.5, 1318.5];
 
   scale.forEach((freq, index) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const startTime = now + index * 0.06;
-    const duration = 0.6;
+    const duration = 0.55;
 
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, startTime);
 
     gain.gain.setValueAtTime(0, startTime);
-    gain.gain.linearRampToValueAtTime(0.06, startTime + 0.03);
+    gain.gain.linearRampToValueAtTime(0.06, startTime + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
     osc.connect(gain);
@@ -148,38 +150,24 @@ export function playRewardClaimedSound() {
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const fundamental = 196.0;
-  const partials = [1, 2, 3, 4.2, 5.4];
-  const amplitudes = [0.08, 0.04, 0.02, 0.015, 0.01];
-
-  partials.forEach((multiplier, index) => {
+  // Warm sleigh-bell chord cascade
+  const chord = [523.25, 659.25, 783.99, 1046.5, 1567.98];
+  chord.forEach((freq, index) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    const freq = fundamental * multiplier;
-    const duration = index === 0 ? 1.5 : 1.0 - index * 0.15;
-
+    const start = now + index * 0.055;
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, now);
-
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(800, now);
-
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(Math.max(0.001, amplitudes[index] * 0.7), now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    osc.connect(filter);
-    filter.connect(gain);
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.055, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.7);
+    osc.connect(gain);
     gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + duration + 0.1);
+    osc.start(start);
+    osc.stop(start + 0.75);
   });
 }
 
-// --- Arcade Spaceship Minigame FX ---
+// --- Arcade & Christmas Snowball Boss Minigame FX ---
 
 export function playLaserSound() {
   if (!soundEnabled) return;
@@ -202,6 +190,30 @@ export function playLaserSound() {
 
   osc.start(now);
   osc.stop(now + 0.09);
+}
+
+// Crisp light snowball throw whoosh
+export function playSnowballThrowSound() {
+  if (!soundEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(580, now);
+  osc.frequency.exponentialRampToValueAtTime(290, now + 0.065);
+
+  gain.gain.setValueAtTime(0.025, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + 0.075);
 }
 
 export function playMeteorPopSound() {
@@ -237,10 +249,10 @@ export function playStarCollectSound() {
   const gain = ctx.createGain();
 
   osc.type = "sine";
-  osc.frequency.setValueAtTime(660, now);
-  osc.frequency.setValueAtTime(990, now + 0.05);
+  osc.frequency.setValueAtTime(783.99, now);
+  osc.frequency.setValueAtTime(1174.66, now + 0.05);
 
-  gain.gain.setValueAtTime(0.055, now);
+  gain.gain.setValueAtTime(0.05, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
 
   osc.connect(gain);
@@ -301,12 +313,12 @@ export function playChristmasJingleChime() {
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  // Crisp celesta holiday chime (E5 - E5 - E5 - G5 - C6)
+  // Crisp celesta holiday chime (E5 - E5 - G5 - C6)
   const chimeNotes = [
     { freq: 659.25, offset: 0, dur: 0.16 },
     { freq: 659.25, offset: 0.09, dur: 0.16 },
     { freq: 783.99, offset: 0.18, dur: 0.22 },
-    { freq: 1046.5, offset: 0.28, dur: 0.36 },
+    { freq: 1046.5, offset: 0.28, dur: 0.38 },
   ];
 
   chimeNotes.forEach(({ freq, offset, dur }) => {
@@ -324,3 +336,73 @@ export function playChristmasJingleChime() {
   });
 }
 
+// Dramatic playful Boss Incoming siren/fanfare
+export function playBossAlertSound() {
+  if (!soundEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const alertNotes = [
+    { freq: 392.0, offset: 0.0, dur: 0.16 },
+    { freq: 311.13, offset: 0.18, dur: 0.16 },
+    { freq: 392.0, offset: 0.36, dur: 0.18 },
+    { freq: 523.25, offset: 0.56, dur: 0.36 },
+  ];
+
+  alertNotes.forEach(({ freq, offset, dur }) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + offset;
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.045, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+  });
+}
+
+// Triumphant holiday jingle when defeating a Christmas Boss!
+export function playBossDefeatedJingle() {
+  if (!soundEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // Festive triumphant arpeggio (C5 - E5 - G5 - C6 - G5 - C6!)
+  const notes = [
+    { freq: 523.25, offset: 0.0, dur: 0.14 },
+    { freq: 659.25, offset: 0.09, dur: 0.14 },
+    { freq: 783.99, offset: 0.18, dur: 0.14 },
+    { freq: 1046.5, offset: 0.27, dur: 0.22 },
+    { freq: 783.99, offset: 0.44, dur: 0.14 },
+    { freq: 1046.5, offset: 0.55, dur: 0.55 },
+  ];
+
+  notes.forEach(({ freq, offset, dur }) => {
+    const osc = ctx.createOscillator();
+    const bell = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + offset;
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, start);
+    bell.type = "sine";
+    bell.frequency.setValueAtTime(freq * 2, start);
+
+    gain.gain.setValueAtTime(0.065, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+    osc.connect(gain);
+    bell.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    bell.start(start);
+    osc.stop(start + dur + 0.04);
+    bell.stop(start + dur + 0.04);
+  });
+}

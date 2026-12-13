@@ -459,7 +459,55 @@ textarea:focus-visible {
   scrollbar-width: none;
 }
 
+/* Festive Fairy Lights & Falling Snow (Compositor-Only Animations) */
+@keyframes holiday-bulb-glow {
+  0%, 100% {
+    opacity: 0.48;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.holiday-bulb-twinkle {
+  animation: holiday-bulb-glow 2.4s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes holiday-snow-fall {
+  0% {
+    transform: translate3d(0, -12px, 0);
+  }
+  50% {
+    transform: translate3d(18px, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-14px, 104vh, 0);
+  }
+}
+
+.holiday-snowflake {
+  position: absolute;
+  top: -14px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #dbeafe 68%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 6px rgba(186, 230, 253, 0.55);
+  animation-name: holiday-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .holiday-snow-layer {
+    display: none !important;
+  }
+  .holiday-bulb-twinkle {
+    animation: none !important;
+    opacity: 0.9 !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

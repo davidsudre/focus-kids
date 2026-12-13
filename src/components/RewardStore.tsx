@@ -90,6 +90,7 @@ export default function RewardStore({
       new Set<string>([
         "avatar_cadet",
         "theme_lunar",
+        "theme_north_pole",
         "trail_solar",
         "title_piloto",
         ...(profile.unlockedCosmetics || []),
@@ -98,7 +99,7 @@ export default function RewardStore({
   );
 
   const activeAvatarId = profile.activeAvatarId || "avatar_cadet";
-  const activeThemeId: SpaceThemeId = profile.activeThemeId || "lunar";
+  const activeThemeId: SpaceThemeId = profile.activeThemeId || "north_pole";
   const activeShipTrailId = profile.activeShipTrailId || "trail_solar";
   const activeTitleId = profile.activeTitleId || "title_piloto";
 
@@ -831,12 +832,12 @@ export default function RewardStore({
             </div>
           </section>
 
-          {/* 3E. 3-Stage Evolving Spaceship Lineup */}
+          {/* 3E. 3-Stage Evolving Christmas Sleigh Lineup */}
           <section className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2">
-              <Rocket className="w-5 h-5 text-brand" />
+              <Snowflake className="w-5 h-5 text-brand" />
               <h2 className="font-display text-xl font-bold text-ink">
-                Evolução da Sua Nave Espacial
+                Evolução do Seu Trenó de Natal
               </h2>
             </div>
 

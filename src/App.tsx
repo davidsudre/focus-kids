@@ -27,6 +27,10 @@ import ParentPanel from "./components/ParentPanel";
 import SpaceshipMinigame from "./components/SpaceshipMinigame";
 import LoginScreen from "./components/LoginScreen";
 import {
+  ChristmasLightsGarland,
+  HolidaySnowfallOverlay,
+} from "./components/HolidayAtmosphere";
+import {
   ToastStack,
   ConfirmDialog,
   ExplorerAvatar,
@@ -41,7 +45,6 @@ import {
   ShieldCheck,
   LogOut,
   Star,
-  Rocket,
   Gamepad2,
   Zap,
   Snowflake,
@@ -139,9 +142,10 @@ export default function App() {
   const [redemptionsLoaded, setRedemptionsLoaded] = useState(false);
   const [adjustmentsLoaded, setAdjustmentsLoaded] = useState(false);
 
-  // Deduplication lock for daily auto-reset & one-time Natal Galáctico baseline stamp
+  // Deduplication lock for daily auto-reset & one-time Natal Galáctico / Holiday Theme stamps
   const resetLockRef = useRef<string | null>(null);
   const christmasInitRef = useRef(false);
+  const holidayThemeInitRef = useRef(false);
 
   // Modern Toast & Confirmation Dialog states (zero window.alert / window.confirm)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -437,7 +441,7 @@ export default function App() {
 
   // 3. Synchronize active Space / Christmas Theme (10 themes: 6 light + 4 dark) with DOM tokens
   useEffect(() => {
-    const themeId: SpaceThemeId = effectiveProfile.activeThemeId || "lunar";
+    const themeId: SpaceThemeId = effectiveProfile.activeThemeId || "north_pole";
     document.documentElement.dataset.theme = themeId;
     document.documentElement.classList.toggle("dark", DARK_THEME_IDS.includes(themeId));
   }, [effectiveProfile.activeThemeId]);
@@ -453,6 +457,29 @@ export default function App() {
       }).catch((err) => console.error("Error initializing Christmas Pass baseline:", err));
     }
   }, [profileLoaded, profile.christmas2026StartAt, profile.activePassId]);
+
+  // 3C. One-time festive holiday theme default (unlocks Polo Norte Nevado without touching coins or future theme switches)
+  useEffect(() => {
+    if (!profileLoaded || holidayThemeInitRef.current) return;
+    if (!profile.holidayThemeApplied) {
+      holidayThemeInitRef.current = true;
+      const mergedCosmetics = Array.from(
+        new Set([
+          "avatar_cadet",
+          "theme_lunar",
+          "theme_north_pole",
+          "trail_solar",
+          "title_piloto",
+          ...(profile.unlockedCosmetics || []),
+        ])
+      );
+      updateDoc(doc(db, "profiles", "bernardo"), {
+        activeThemeId: "north_pole",
+        holidayThemeApplied: true,
+        unlockedCosmetics: mergedCosmetics,
+      }).catch((err) => console.error("Error applying holiday default theme:", err));
+    }
+  }, [profileLoaded, profile.holidayThemeApplied, profile.unlockedCosmetics]);
 
   // 4. Auto-sync Firestore profile doc whenever ledger truth differs (self-healing points + real streak)
   useEffect(() => {
@@ -1265,6 +1292,7 @@ export default function App() {
     meteorsDestroyed: number;
     starsCollected: number;
     chestsCaught: number;
+    bossesDefeated?: number;
     rawXpEarned: number;
     arenaMode: "christmas" | "classic";
   }): Promise<{ awardedXp: number; newRecord: boolean }> => {
@@ -1276,8 +1304,13 @@ export default function App() {
     const newRecord = payload.score > prevRecord;
     const currentMonthKey = getCurrentMonthKey();
     const isHolidayRun = payload.arenaMode === "christmas";
-    const runTitle = isHolidayRun ? "Corrida Natalina Galáctica" : "Corrida de Meteoros";
+    const bossesDefeated = payload.bossesDefeated || 0;
+    const runTitle = isHolidayRun ? "Batalha de Neve do Noel" : "Corrida de Meteoros";
     const runIcon = isHolidayRun ? "🎄" : "🚀";
+    const bossTag =
+      bossesDefeated > 0
+        ? ` · ${bossesDefeated} chefão${bossesDefeated > 1 ? "s" : ""} derrotado${bossesDefeated > 1 ? "s" : ""}`
+        : "";
 
     try {
       if (awardedXp > 0) {
@@ -1288,10 +1321,11 @@ export default function App() {
           monthKey: currentMonthKey,
           source: "minigame",
           amount: awardedXp,
-          label: `${runTitle} (${payload.score} pts)`,
+          label: `${runTitle} (${payload.score} pts${bossTag})`,
           icon: runIcon,
           arenaMode: payload.arenaMode,
           ...(isHolidayRun ? { seasonId: "christmas_2026" as const } : {}),
+          ...(bossesDefeated > 0 ? { bossesDefeated } : {}),
         };
         await setDoc(doc(db, "xpEvents", xpEv.id), xpEv);
       }
@@ -1302,10 +1336,10 @@ export default function App() {
         });
       }
 
-      if (awardedXp > 0 || newRecord) {
+      if (awardedXp > 0 || newRecord || bossesDefeated > 0) {
         await logActivity(
           "minigame_played",
-          `Jogou ${runTitle}: ${payload.score} pts${awardedXp > 0 ? ` (+${awardedXp} XP)` : ""}${newRecord ? " · Novo Recorde!" : ""}`,
+          `Jogou ${runTitle}: ${payload.score} pts${bossTag}${awardedXp > 0 ? ` (+${awardedXp} XP)` : ""}${newRecord ? " · Novo Recorde!" : ""}`,
           0,
           runIcon
         );
@@ -1315,14 +1349,14 @@ export default function App() {
         addToast(
           "celebration",
           `Novo Recorde: ${payload.score} pts!`,
-          `Você ganhou +${awardedXp} XP para o seu Passe!`
+          `Você ganhou +${awardedXp} XP${bossTag} para o seu Passe!`
         );
       } else if (awardedXp > 0) {
         addToast(
           "success",
           `+${awardedXp} XP conquistados!`,
           isHolidayRun
-            ? "Seu Passe Natal Galáctico e nível espacial subiram!"
+            ? `Seu Passe Natal Galáctico e nível do Trenó subiram${bossTag}!`
             : "Seu Passe de Batalha e nível espacial subiram!"
         );
       }
@@ -1766,10 +1800,14 @@ export default function App() {
   const totalParentBadgeCount =
     pendingApprovalsCount + pendingPhysicalRedemptionsCount;
 
-  // Unauthenticated view: Full-bleed Space Observatory Login
+  // Unauthenticated view: Full-bleed Christmas North Pole Login
   if (!session) {
     return (
-      <div className="min-h-screen bg-canvas text-ink" id="app-root">
+      <div className="min-h-screen bg-canvas text-ink relative" id="app-root">
+        <HolidaySnowfallOverlay />
+        <div className="fixed top-0 inset-x-0 z-30 pointer-events-none">
+          <ChristmasLightsGarland />
+        </div>
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
         <LoginScreen
           users={users}
@@ -1830,12 +1868,13 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col" id="app-root">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col relative" id="app-root">
+      <HolidaySnowfallOverlay />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
       <ConfirmDialog config={confirmConfig} onClose={() => setConfirmConfig(null)} />
 
-      {/* Top Navigation Bar (Desktop 3-zone + Compact Mobile Header) */}
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b-2 border-line">
+      {/* Top Navigation Bar (Desktop 3-zone + Compact Mobile Header + Pinned Fairy Lights) */}
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b-2 border-line relative">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark */}
           <button
@@ -1843,8 +1882,8 @@ export default function App() {
             onClick={() => handleTabClick(isParent && activeTab === "pais" ? "pais" : "hoje")}
             className="flex items-center gap-2.5 text-left shrink-0"
           >
-            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#b45309] shrink-0">
-              <Rocket className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-red-600 text-amber-300 flex items-center justify-center shadow-[0_3px_0_0_#991b1b] border border-amber-300/60 shrink-0">
+              <Snowflake className="w-5 h-5" />
             </div>
             <span className="font-display font-bold text-xl tracking-tight text-ink whitespace-nowrap">
               Focus Kids
@@ -1954,6 +1993,10 @@ export default function App() {
               <span className="hidden sm:inline">Sair</span>
             </button>
           </div>
+        </div>
+        {/* Hanging Christmas Fairy Lights pinned cleanly below header edge (zero layout shift!) */}
+        <div className="absolute inset-x-0 top-full pointer-events-none">
+          <ChristmasLightsGarland />
         </div>
       </header>
 
