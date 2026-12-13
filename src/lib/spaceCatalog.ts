@@ -10,7 +10,13 @@ import avatarKidSpacecatImg from "../assets/images/avatar_kid_spacecat_179537167
 import avatarKidGalaxyninjaImg from "../assets/images/avatar_kid_galaxyninja_1795371685114.jpg";
 import avatarKidAliengamerImg from "../assets/images/avatar_kid_aliengamer_1795371670049.jpg";
 import avatarKidCosmicknightImg from "../assets/images/avatar_kid_cosmicknight_1795371688012.jpg";
-import { SpaceThemeId } from "../types";
+import avatarXmasSantaImg from "../assets/images/avatar_xmas_santa_1797168246572.jpg";
+import avatarXmasReindeerImg from "../assets/images/avatar_xmas_reindeer_1797168245508.jpg";
+import avatarXmasElfImg from "../assets/images/avatar_xmas_elf_1797168250062.jpg";
+import avatarXmasSnowmanImg from "../assets/images/avatar_xmas_snowman_1797168249820.jpg";
+import avatarXmasPenguinImg from "../assets/images/avatar_xmas_penguin_1797168248282.jpg";
+import avatarXmasGingerbreadImg from "../assets/images/avatar_xmas_gingerbread_1797168249991.jpg";
+import { BattlePassSeasonId, SpaceThemeId } from "../types";
 
 export const SPACE_HERO_IMAGE = heroKidSpaceshipImg;
 export const MASCOT_IMAGE = avatarKidCadetImg;
@@ -119,7 +125,7 @@ export function getSpaceshipEvolution(totalXp: number) {
   };
 }
 
-// --- 8 Illustrated Nintendo/Brawl Stars Avatars ---
+// --- 14 Illustrated Nintendo/Brawl Stars Avatars (8 Space + 6 Natal Galáctico) ---
 export interface SpaceAvatarItem {
   id: string;
   name: string;
@@ -128,7 +134,8 @@ export interface SpaceAvatarItem {
   fallbackEmoji: string;
   isDefault?: boolean;
   unlockHint: string;
-  rarity: "inicial" | "gratis" | "premium";
+  rarity: "inicial" | "gratis" | "premium" | "natal";
+  season?: BattlePassSeasonId;
 }
 
 export const SPACE_AVATARS: SpaceAvatarItem[] = [
@@ -205,9 +212,70 @@ export const SPACE_AVATARS: SpaceAvatarItem[] = [
     unlockHint: "Passe Premium · Patamar 10",
     rarity: "premium",
   },
+  // --- Natal Galáctico Exclusive Characters ---
+  {
+    id: "avatar_xmas_penguin",
+    name: "Comandante Pingo",
+    subtitle: "Pinguim aviador com óculos dourados e mini-foguete",
+    image: avatarXmasPenguinImg,
+    fallbackEmoji: "🐧",
+    unlockHint: "Passe de Natal · Patamar 1",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "avatar_xmas_snowman",
+    name: "Frosty Astro",
+    subtitle: "Boneco de neve espacial com armadura de cristal",
+    image: avatarXmasSnowmanImg,
+    fallbackEmoji: "⛄",
+    unlockHint: "Passe de Natal · Patamar 3",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "avatar_xmas_elf",
+    name: "Byte, o Elfo Inventor",
+    subtitle: "Duende gamer com visor neon e chave de bengala doce",
+    image: avatarXmasElfImg,
+    fallbackEmoji: "🧝",
+    unlockHint: "Passe de Natal · Patamar 4",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "avatar_xmas_gingerbread",
+    name: "Gengibre Ninja",
+    subtitle: "Herói de gengibre com katana brilhante de bengala doce",
+    image: avatarXmasGingerbreadImg,
+    fallbackEmoji: "🍪",
+    unlockHint: "Passe de Natal · Patamar 6",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "avatar_xmas_reindeer",
+    name: "Rudolph-X",
+    subtitle: "Rena robô com chifres dourados e nariz de plasma",
+    image: avatarXmasReindeerImg,
+    fallbackEmoji: "🦌",
+    unlockHint: "Passe de Natal · Patamar 8",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "avatar_xmas_santa",
+    name: "Capitão Noel Espacial",
+    subtitle: "Papai Noel astronauta com propulsor a jato lendário",
+    image: avatarXmasSantaImg,
+    fallbackEmoji: "🎅",
+    unlockHint: "Passe de Natal · Patamar 10",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
 ];
 
-// --- 8 Colorful Space Themes ---
+// --- 10 Colorful Themes (8 Space + 2 Natal Galáctico) ---
 export interface SpaceThemeItem {
   id: SpaceThemeId;
   cosmeticKey: string;
@@ -216,7 +284,8 @@ export interface SpaceThemeItem {
   isDefault?: boolean;
   isDark?: boolean;
   unlockHint: string;
-  rarity: "inicial" | "gratis" | "premium";
+  rarity: "inicial" | "gratis" | "premium" | "natal";
+  season?: BattlePassSeasonId;
   swatches: [string, string, string];
 }
 
@@ -302,11 +371,38 @@ export const SPACE_THEMES: SpaceThemeItem[] = [
     rarity: "premium",
     swatches: ["#12151f", "#1c2131", "#d97706"],
   },
+  {
+    id: "north_pole",
+    cosmeticKey: "theme_north_pole",
+    name: "Polo Norte Nevado",
+    subtitle: "Brilho de neve clara com vermelho natalino e pinheiro",
+    isDark: false,
+    unlockHint: "Passe de Natal · Patamar 2",
+    rarity: "natal",
+    season: "christmas_2026",
+    swatches: ["#f0f9ff", "#dc2626", "#059669"],
+  },
+  {
+    id: "christmas_night",
+    cosmeticKey: "theme_christmas_night",
+    name: "Noite Mágica de Natal",
+    subtitle: "Modo escuro de aurora boreal com luzes douradas",
+    isDark: true,
+    unlockHint: "Passe de Natal · Patamar 6",
+    rarity: "natal",
+    season: "christmas_2026",
+    swatches: ["#091620", "#0f4c5c", "#fbbf24"],
+  },
 ];
 
-export const DARK_THEME_IDS: SpaceThemeId[] = ["nebula", "supernova", "golden"];
+export const DARK_THEME_IDS: SpaceThemeId[] = [
+  "nebula",
+  "supernova",
+  "golden",
+  "christmas_night",
+];
 
-// --- 6 Ship Skins & Thruster Trails for the Minigame ---
+// --- 9 Ship Skins & Thruster Trails for the Minigame (6 Space + 3 Christmas) ---
 export interface ShipTrailItem {
   id: string;
   name: string;
@@ -314,12 +410,14 @@ export interface ShipTrailItem {
   icon: string;
   isDefault?: boolean;
   unlockHint: string;
-  rarity: "inicial" | "gratis" | "premium";
+  rarity: "inicial" | "gratis" | "premium" | "natal";
+  season?: BattlePassSeasonId;
+  hullShape?: "rocket" | "sleigh";
   hullPrimary: string;
   hullAccent: string;
   thrusterColors: [string, string];
   laserColor: string;
-  laserStyle: "single" | "twin" | "rainbow" | "star" | "hyper";
+  laserStyle: "single" | "twin" | "rainbow" | "star" | "hyper" | "frost" | "festive" | "candy";
 }
 
 export const SHIP_TRAILS: ShipTrailItem[] = [
@@ -402,16 +500,63 @@ export const SHIP_TRAILS: ShipTrailItem[] = [
     laserColor: "#c084fc",
     laserStyle: "hyper",
   },
+  // --- Natal Galáctico Festive Ship Skins & Trails ---
+  {
+    id: "trail_snowflake_frost",
+    name: "Rastro Floco de Neve",
+    subtitle: "Casco azul-gelo com lasers de cristal e nevasca",
+    icon: "❄️",
+    unlockHint: "Passe de Natal · Patamar 3",
+    rarity: "natal",
+    season: "christmas_2026",
+    hullShape: "rocket",
+    hullPrimary: "#0284c7",
+    hullAccent: "#e0f2fe",
+    thrusterColors: ["#38bdf8", "#f8fafc"],
+    laserColor: "#7dd3fc",
+    laserStyle: "frost",
+  },
+  {
+    id: "trail_gift_turbo",
+    name: "Turbo Presentes & Estrela",
+    subtitle: "Nave natalina verde-ouro com estrelas de Belém",
+    icon: "🎁",
+    unlockHint: "Passe de Natal · Patamar 5",
+    rarity: "natal",
+    season: "christmas_2026",
+    hullShape: "rocket",
+    hullPrimary: "#059669",
+    hullAccent: "#fbbf24",
+    thrusterColors: ["#ef4444", "#fde047"],
+    laserColor: "#fde047",
+    laserStyle: "festive",
+  },
+  {
+    id: "trail_santa_sleigh",
+    name: "Trenó Espacial do Noel",
+    subtitle: "Silhueta exclusiva de trenó turbo com lasers de bengala doce",
+    icon: "🛷",
+    unlockHint: "Passe de Natal · Patamar 9",
+    rarity: "natal",
+    season: "christmas_2026",
+    hullShape: "sleigh",
+    hullPrimary: "#dc2626",
+    hullAccent: "#fbbf24",
+    thrusterColors: ["#fbbf24", "#fef08a"],
+    laserColor: "#fb7185",
+    laserStyle: "candy",
+  },
 ];
 
-// --- 8 Exclusive Profile Titles ---
+// --- 12 Exclusive Profile Titles (8 Space + 4 Christmas) ---
 export interface ProfileTitleItem {
   id: string;
   label: string;
   icon: string;
   isDefault?: boolean;
   unlockHint: string;
-  rarity: "inicial" | "gratis" | "premium";
+  rarity: "inicial" | "gratis" | "premium" | "natal";
+  season?: BattlePassSeasonId;
 }
 
 export const PROFILE_TITLES: ProfileTitleItem[] = [
@@ -471,6 +616,38 @@ export const PROFILE_TITLES: ProfileTitleItem[] = [
     icon: "👑",
     unlockHint: "Passe Grátis · Patamar 10",
     rarity: "gratis",
+  },
+  {
+    id: "title_ajudante_noel",
+    label: "Ajudante do Noel",
+    icon: "🎅",
+    unlockHint: "Passe de Natal · Patamar 1",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "title_mestre_neve",
+    label: "Mestre da Neve",
+    icon: "❄️",
+    unlockHint: "Passe de Natal · Patamar 4",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "title_piloto_treno",
+    label: "Piloto do Trenó",
+    icon: "🛷",
+    unlockHint: "Passe de Natal · Patamar 7",
+    rarity: "natal",
+    season: "christmas_2026",
+  },
+  {
+    id: "title_guardiao_natal",
+    label: "Guardião do Natal",
+    icon: "🎄",
+    unlockHint: "Passe de Natal · Patamar 10",
+    rarity: "natal",
+    season: "christmas_2026",
   },
 ];
 
@@ -708,6 +885,258 @@ export const BATTLE_PASS_TIERS: BattlePassTier[] = [
   },
 ];
 
+// --- 10-Tier Special Christmas Battle Pass ("Especial: Natal Galáctico") ---
+// Free Premium Gift! Both tracks unlock purely via independent Christmas XP (0 coins)
+export const CHRISTMAS_2026_PASS_TIERS: BattlePassTier[] = [
+  {
+    tier: 1,
+    requiredMonthlyXp: 60,
+    free: {
+      slotKey: "xmas_t1_free",
+      kind: "title",
+      itemId: "title_ajudante_noel",
+      title: "Título: Ajudante do Noel",
+      subtitle: "Mostre sua patente natalina no painel",
+      icon: "🎅",
+    },
+    premium: {
+      slotKey: "xmas_t1_premium",
+      kind: "avatar",
+      itemId: "avatar_xmas_penguin",
+      title: "Avatar: Comandante Pingo",
+      subtitle: "Pinguim piloto com óculos de aviador e foguete",
+      icon: "🐧",
+      previewImage: avatarXmasPenguinImg,
+    },
+  },
+  {
+    tier: 2,
+    requiredMonthlyXp: 160,
+    free: {
+      slotKey: "xmas_t2_free",
+      kind: "chest",
+      itemId: "chest_xmas_1",
+      title: "Presente Misterioso de Natal",
+      subtitle: "Desembrulhe para ganhar +45 a +85 XP extras!",
+      icon: "🎁",
+      chestMinXp: 45,
+      chestMaxXp: 85,
+    },
+    premium: {
+      slotKey: "xmas_t2_premium",
+      kind: "theme",
+      itemId: "theme_north_pole",
+      title: "Tema: Polo Norte Nevado",
+      subtitle: "Visual claro glacial com vermelho natalino e pinheiro",
+      icon: "❄️",
+    },
+  },
+  {
+    tier: 3,
+    requiredMonthlyXp: 280,
+    free: {
+      slotKey: "xmas_t3_free",
+      kind: "avatar",
+      itemId: "avatar_xmas_snowman",
+      title: "Avatar: Frosty Astro",
+      subtitle: "Boneco de neve espacial com armadura de cristal",
+      icon: "⛄",
+      previewImage: avatarXmasSnowmanImg,
+    },
+    premium: {
+      slotKey: "xmas_t3_premium",
+      kind: "ship_trail",
+      itemId: "trail_snowflake_frost",
+      title: "Nave: Rastro Floco de Neve",
+      subtitle: "Lasers de cristal de gelo e nevasca no minigame",
+      icon: "❄️",
+    },
+  },
+  {
+    tier: 4,
+    requiredMonthlyXp: 420,
+    free: {
+      slotKey: "xmas_t4_free",
+      kind: "title",
+      itemId: "title_mestre_neve",
+      title: "Título: Mestre da Neve",
+      subtitle: "Destaque gelado abaixo do seu nome",
+      icon: "❄️",
+    },
+    premium: {
+      slotKey: "xmas_t4_premium",
+      kind: "avatar",
+      itemId: "avatar_xmas_elf",
+      title: "Avatar: Byte, o Elfo Inventor",
+      subtitle: "Duende gamer com visor neon e chave de bengala",
+      icon: "🧝",
+      previewImage: avatarXmasElfImg,
+    },
+  },
+  {
+    tier: 5,
+    requiredMonthlyXp: 580,
+    free: {
+      slotKey: "xmas_t5_free",
+      kind: "chest",
+      itemId: "chest_xmas_2",
+      title: "Presente Misterioso de Natal",
+      subtitle: "Ganhe +55 a +95 XP e chance de item surpresa!",
+      icon: "🎁",
+      chestMinXp: 55,
+      chestMaxXp: 95,
+    },
+    premium: {
+      slotKey: "xmas_t5_premium",
+      kind: "ship_trail",
+      itemId: "trail_gift_turbo",
+      title: "Nave: Turbo Presentes & Estrela",
+      subtitle: "Casco natalino verde-ouro com estrelas de Belém",
+      icon: "🎁",
+    },
+  },
+  {
+    tier: 6,
+    requiredMonthlyXp: 760,
+    free: {
+      slotKey: "xmas_t6_free",
+      kind: "avatar",
+      itemId: "avatar_xmas_gingerbread",
+      title: "Avatar: Gengibre Ninja",
+      subtitle: "Biscoito ninja com katana de bengala doce",
+      icon: "🍪",
+      previewImage: avatarXmasGingerbreadImg,
+    },
+    premium: {
+      slotKey: "xmas_t6_premium",
+      kind: "theme",
+      itemId: "theme_christmas_night",
+      title: "Tema: Noite Mágica de Natal",
+      subtitle: "Modo escuro com aurora boreal e luzes douradas",
+      icon: "🎄",
+    },
+  },
+  {
+    tier: 7,
+    requiredMonthlyXp: 940,
+    free: {
+      slotKey: "xmas_t7_free",
+      kind: "title",
+      itemId: "title_piloto_treno",
+      title: "Título: Piloto do Trenó",
+      subtitle: "Patente de velocidade na noite de Natal",
+      icon: "🛷",
+    },
+    premium: {
+      slotKey: "xmas_t7_premium",
+      kind: "chest",
+      itemId: "chest_xmas_gold_1",
+      title: "Presente Misterioso Dourado",
+      subtitle: "Caixa especial com +65 a +110 XP natalinos!",
+      icon: "✨",
+      chestMinXp: 65,
+      chestMaxXp: 110,
+    },
+  },
+  {
+    tier: 8,
+    requiredMonthlyXp: 1120,
+    free: {
+      slotKey: "xmas_t8_free",
+      kind: "avatar",
+      itemId: "avatar_xmas_reindeer",
+      title: "Avatar: Rudolph-X",
+      subtitle: "Rena robô com chifres dourados e nariz de plasma",
+      icon: "🦌",
+      previewImage: avatarXmasReindeerImg,
+    },
+    premium: {
+      slotKey: "xmas_t8_premium",
+      kind: "chest",
+      itemId: "chest_xmas_gold_2",
+      title: "Presente Misterioso Dourado",
+      subtitle: "Mais +70 a +120 XP para acelerar rumo ao Noel!",
+      icon: "🌟",
+      chestMinXp: 70,
+      chestMaxXp: 120,
+    },
+  },
+  {
+    tier: 9,
+    requiredMonthlyXp: 1300,
+    free: {
+      slotKey: "xmas_t9_free",
+      kind: "chest",
+      itemId: "chest_xmas_legend",
+      title: "Presente Misterioso Lendário",
+      subtitle: "Super presente de +80 a +140 XP bônus!",
+      icon: "🎀",
+      chestMinXp: 80,
+      chestMaxXp: 140,
+    },
+    premium: {
+      slotKey: "xmas_t9_premium",
+      kind: "ship_trail",
+      itemId: "trail_santa_sleigh",
+      title: "Nave: Trenó Espacial do Noel",
+      subtitle: "Pilote o trenó turbo vermelho e dourado no minigame!",
+      icon: "🛷",
+    },
+  },
+  {
+    tier: 10,
+    requiredMonthlyXp: 1500,
+    free: {
+      slotKey: "xmas_t10_free",
+      kind: "title",
+      itemId: "title_guardiao_natal",
+      title: "Título: Guardião do Natal",
+      subtitle: "Coroa natalina definitiva de fim de temporada",
+      icon: "🎄",
+    },
+    premium: {
+      slotKey: "xmas_t10_premium",
+      kind: "avatar",
+      itemId: "avatar_xmas_santa",
+      title: "Avatar: Capitão Noel Espacial",
+      subtitle: "Papai Noel astronauta lendário com jetpack!",
+      icon: "🎅",
+      previewImage: avatarXmasSantaImg,
+    },
+  },
+];
+
+export interface BattlePassSeasonMeta {
+  id: BattlePassSeasonId;
+  shortLabel: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  isFreePremiumGift: boolean;
+  tiers: BattlePassTier[];
+}
+
+export const BATTLE_PASS_SEASONS: Record<BattlePassSeasonId, BattlePassSeasonMeta> = {
+  christmas_2026: {
+    id: "christmas_2026",
+    shortLabel: "Natal Galáctico",
+    title: "Especial: Natal Galáctico",
+    subtitle: "Presente de Natal! Trilha Premium 100% grátis por XP com 6 personagens natalinos, 2 temas e o Trenó Espacial.",
+    icon: "🎄",
+    isFreePremiumGift: true,
+    tiers: CHRISTMAS_2026_PASS_TIERS,
+  },
+  space: {
+    id: "space",
+    shortLabel: "Passe Espacial",
+    title: "Passe Espacial do Mês",
+    subtitle: "Ganhe XP cumprindo missões e jogando o Minigame da Nave para destravar avatares, temas, rastros e baús!",
+    icon: "🚀",
+    isFreePremiumGift: false,
+    tiers: BATTLE_PASS_TIERS,
+  },
+};
+
 // Mystery Chest Loot Roller (used in Battle Pass chests and Minigame caught chests!)
 export interface MysteryChestResult {
   xpBonus: number;
@@ -722,7 +1151,8 @@ export interface MysteryChestResult {
 export function rollMysteryChestReward(
   unlockedCosmetics: string[],
   minXp = 35,
-  maxXp = 85
+  maxXp = 85,
+  holidayMode = false
 ): MysteryChestResult {
   const owned = new Set(unlockedCosmetics);
   const bonusPool: {
@@ -730,15 +1160,25 @@ export function rollMysteryChestReward(
     label: string;
     icon: string;
     kind: "title" | "theme" | "ship_trail";
-  }[] = [
-    { id: "title_baus", label: "Título: Rei dos Baús", icon: "🧰", kind: "title" },
-    { id: "title_foco", label: "Título: Mestre do Foco", icon: "🎯", kind: "title" },
-    { id: "title_relampago", label: "Título: Explorador Relâmpago", icon: "⚡", kind: "title" },
-    { id: "title_guardiao", label: "Título: Guardião da Galáxia", icon: "🛡️", kind: "title" },
-    { id: "title_invicto", label: "Título: Comandante Invicto", icon: "🏆", kind: "title" },
-    { id: "theme_mars", label: "Tema: Turbo Marte", icon: "🪐", kind: "theme" },
-    { id: "trail_supernova", label: "Nave: Supernova Lendária", icon: "☄️", kind: "ship_trail" },
-  ];
+  }[] = holidayMode
+    ? [
+        { id: "title_ajudante_noel", label: "Título: Ajudante do Noel", icon: "🎅", kind: "title" },
+        { id: "title_mestre_neve", label: "Título: Mestre da Neve", icon: "❄️", kind: "title" },
+        { id: "title_piloto_treno", label: "Título: Piloto do Trenó", icon: "🛷", kind: "title" },
+        { id: "trail_snowflake_frost", label: "Nave: Rastro Floco de Neve", icon: "❄️", kind: "ship_trail" },
+        { id: "trail_gift_turbo", label: "Nave: Turbo Presentes & Estrela", icon: "🎁", kind: "ship_trail" },
+        { id: "theme_north_pole", label: "Tema: Polo Norte Nevado", icon: "❄️", kind: "theme" },
+        { id: "title_baus", label: "Título: Rei dos Baús", icon: "🧰", kind: "title" },
+      ]
+    : [
+        { id: "title_baus", label: "Título: Rei dos Baús", icon: "🧰", kind: "title" },
+        { id: "title_foco", label: "Título: Mestre do Foco", icon: "🎯", kind: "title" },
+        { id: "title_relampago", label: "Título: Explorador Relâmpago", icon: "⚡", kind: "title" },
+        { id: "title_guardiao", label: "Título: Guardião da Galáxia", icon: "🛡️", kind: "title" },
+        { id: "title_invicto", label: "Título: Comandante Invicto", icon: "🏆", kind: "title" },
+        { id: "theme_mars", label: "Tema: Turbo Marte", icon: "🪐", kind: "theme" },
+        { id: "trail_supernova", label: "Nave: Supernova Lendária", icon: "☄️", kind: "ship_trail" },
+      ];
 
   const unowned = bonusPool.filter((item) => !owned.has(item.id));
   const xpBonus = Math.floor(minXp + Math.random() * (maxXp - minXp + 1));

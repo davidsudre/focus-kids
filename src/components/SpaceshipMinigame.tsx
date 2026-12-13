@@ -11,7 +11,7 @@ import {
   Shield,
   Sparkles,
   Gift,
-  Star,
+  Snowflake,
 } from "lucide-react";
 import {
   getShipTrailById,
@@ -27,10 +27,12 @@ import {
   playHitDamageSound,
   playChestOpenSound,
   playMissionSuccessSound,
+  playChristmasJingleChime,
 } from "../lib/sounds";
 import MysteryChestModal from "./MysteryChestModal";
 
 type GameState = "TITLE_MENU" | "PLAYING" | "PAUSED" | "ROUND_SUMMARY";
+type ArenaMode = "christmas" | "classic";
 
 interface SpaceshipMinigameProps {
   profile: KidProfile;
@@ -41,8 +43,9 @@ interface SpaceshipMinigameProps {
     starsCollected: number;
     chestsCaught: number;
     rawXpEarned: number;
+    arenaMode: ArenaMode;
   }) => Promise<{ awardedXp: number; newRecord: boolean }>;
-  onOpenMinigameChest: () => Promise<MysteryChestResult>;
+  onOpenMinigameChest: (arenaMode: ArenaMode) => Promise<MysteryChestResult>;
   onGoToHangar: () => void;
 }
 
@@ -52,7 +55,7 @@ interface LaserBullet {
   vx: number;
   vy: number;
   color: string;
-  isStar?: boolean;
+  shape: "beam" | "star" | "frost" | "candy";
 }
 
 interface MeteorEntity {
@@ -97,6 +100,16 @@ interface BgStar {
   alpha: number;
 }
 
+interface SnowflakeFlake {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+  swayPhase: number;
+  swayAmp: number;
+  alpha: number;
+}
+
 const CANVAS_W = 540;
 const CANVAS_H = 620;
 
@@ -107,6 +120,7 @@ export default function SpaceshipMinigame({
   onOpenMinigameChest,
   onGoToHangar,
 }: SpaceshipMinigameProps) {
+  const [arenaMode, setArenaMode] = useState<ArenaMode>("christmas");
   const [gameState, setGameState] = useState<GameState>("TITLE_MENU");
   const [hud, setHud] = useState({
     score: 0,
@@ -130,11 +144,11 @@ export default function SpaceshipMinigame({
     rawXp: number;
     newRecord: boolean;
     chestsRemainingToOpen: number;
+    arenaMode: ArenaMode;
   } | null>(null);
 
-  const [openingChestResult, setOpeningChestResult] = useState<MysteryChestResult | null>(
-    null
-  );
+  const [openingChestResult, setOpeningChestResult] =
+    useState<MysteryChestResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -143,9 +157,15 @@ export default function SpaceshipMinigame({
     right: false,
   });
   const pointerXRef = useRef<number | null>(null);
+  const arenaModeRef = useRef<ArenaMode>(arenaMode);
+
+  useEffect(() => {
+    arenaModeRef.current = arenaMode;
+  }, [arenaMode]);
 
   const shipTrail = getShipTrailById(profile.activeShipTrailId);
   const shipEvolution = getSpaceshipEvolution(xpEconomy.totalXp);
+  const isHolidayArena = arenaMode === "christmas";
 
   // Mutable live game world ref (keeps 60fps loop zero-allocation in React state)
   const worldRef = useRef({
@@ -168,30 +188,46 @@ export default function SpaceshipMinigame({
     meteorsDestroyed: 0,
     starsCollected: 0,
     chestsCaught: 0,
+    shotIndex: 0,
     lasers: [] as LaserBullet[],
     meteors: [] as MeteorEntity[],
     pickups: [] as PickupEntity[],
     particles: [] as Particle[],
-    bgStars: Array.from({ length: 65 }, () => ({
+    bgStars: Array.from({ length: 60 }, () => ({
       x: Math.random() * CANVAS_W,
       y: Math.random() * CANVAS_H,
-      size: 1 + Math.random() * 2.2,
-      speed: 25 + Math.random() * 90,
+      size: 1 + Math.random() * 2.1,
+      speed: 25 + Math.random() * 85,
       alpha: 0.35 + Math.random() * 0.65,
     })) as BgStar[],
+    snowflakes: Array.from({ length: 42 }, () => ({
+      x: Math.random() * CANVAS_W,
+      y: Math.random() * CANVAS_H,
+      r: 1.8 + Math.random() * 3.2,
+      speed: 45 + Math.random() * 65,
+      swayPhase: Math.random() * Math.PI * 2,
+      swayAmp: 12 + Math.random() * 22,
+      alpha: 0.45 + Math.random() * 0.5,
+    })) as SnowflakeFlake[],
   });
 
   const finishRound = useCallback(async () => {
     const w = worldRef.current;
+    const mode = arenaModeRef.current;
     setGameState("ROUND_SUMMARY");
-    playMissionSuccessSound();
+    if (mode === "christmas") {
+      playChristmasJingleChime();
+    } else {
+      playMissionSuccessSound();
+    }
 
-    // Calculate XP earned: generous, fun, and fair (~15-75 XP per good run, capped daily)
     const rawXp = Math.min(
       90,
       Math.max(
         8,
-        Math.round(w.score / 22) + w.chestsCaught * 12 + Math.floor(w.meteorsDestroyed / 3)
+        Math.round(w.score / 22) +
+          w.chestsCaught * 12 +
+          Math.floor(w.meteorsDestroyed / 3)
       )
     );
 
@@ -201,6 +237,7 @@ export default function SpaceshipMinigame({
       starsCollected: w.starsCollected,
       chestsCaught: w.chestsCaught,
       rawXpEarned: rawXp,
+      arenaMode: mode,
     });
 
     setRoundSummary({
@@ -212,11 +249,16 @@ export default function SpaceshipMinigame({
       rawXp,
       newRecord,
       chestsRemainingToOpen: w.chestsCaught,
+      arenaMode: mode,
     });
   }, [onCompleteMinigameRun]);
 
   const startNewGame = useCallback(() => {
-    playClickSound();
+    if (arenaModeRef.current === "christmas") {
+      playChristmasJingleChime();
+    } else {
+      playClickSound();
+    }
     pointerXRef.current = null;
     keysRef.current = { left: false, right: false };
 
@@ -240,6 +282,7 @@ export default function SpaceshipMinigame({
     w.meteorsDestroyed = 0;
     w.starsCollected = 0;
     w.chestsCaught = 0;
+    w.shotIndex = 0;
     w.lasers = [];
     w.meteors = [];
     w.pickups = [];
@@ -266,9 +309,13 @@ export default function SpaceshipMinigame({
     if (gameState !== "PLAYING" || w.superCharge < 100) return;
 
     w.superCharge = 0;
-    playChestOpenSound();
+    const isXmas = arenaModeRef.current === "christmas";
+    if (isXmas) {
+      playChristmasJingleChime();
+    } else {
+      playChestOpenSound();
+    }
 
-    // Blast all meteors currently on screen into sparkling particles!
     for (const m of w.meteors) {
       w.score += 20 * w.combo;
       w.meteorsDestroyed += 1;
@@ -282,22 +329,29 @@ export default function SpaceshipMinigame({
           vy: Math.sin(ang) * spd,
           life: 0.45,
           maxLife: 0.45,
-          color: i % 2 === 0 ? "#fde047" : shipTrail.laserColor,
+          color: isXmas
+            ? i % 3 === 0
+              ? "#fde047"
+              : i % 3 === 1
+              ? "#e0f2fe"
+              : "#34d399"
+            : i % 2 === 0
+            ? "#fde047"
+            : shipTrail.laserColor,
           size: 3 + Math.random() * 3,
         });
       }
     }
     w.meteors = [];
 
-    // Also fire a celebratory rainbow fan of lasers
     for (let angle = -0.5; angle <= 0.5; angle += 0.2) {
       w.lasers.push({
         x: w.shipX,
         y: w.shipY - 26,
         vx: Math.sin(angle) * 280,
         vy: -560,
-        color: "#fde047",
-        isStar: true,
+        color: isXmas ? "#fef08a" : "#fde047",
+        shape: isXmas ? "frost" : "star",
       });
     }
   }, [gameState, shipTrail.laserColor]);
@@ -382,14 +436,33 @@ export default function SpaceshipMinigame({
       ctx.fill();
     };
 
+    const drawSnowflakeBolt = (cx: number, cy: number, r: number, color: string) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 3; i++) {
+        const ang = (Math.PI / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * -r, Math.sin(ang) * -r);
+        ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
     const drawShip = (w: typeof worldRef.current) => {
       const { shipX: x, shipY: y } = w;
       const stage = shipEvolution.current.stage;
+      const isSleigh = shipTrail.hullShape === "sleigh";
 
       ctx.save();
       ctx.translate(x, y);
 
-      // Blink when invulnerable after taking damage
       if (w.invulnTimer > 0 && Math.floor(w.invulnTimer * 14) % 2 === 0) {
         ctx.globalAlpha = 0.45;
       }
@@ -397,11 +470,14 @@ export default function SpaceshipMinigame({
       // Shield bubble
       if (w.shieldActive) {
         ctx.beginPath();
-        ctx.arc(0, 0, 38, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+        ctx.arc(0, 0, 40, 0, Math.PI * 2);
+        ctx.fillStyle =
+          arenaMode === "christmas"
+            ? "rgba(186, 230, 253, 0.24)"
+            : "rgba(56, 189, 248, 0.22)";
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "#38bdf8";
+        ctx.strokeStyle = arenaMode === "christmas" ? "#bae6fd" : "#38bdf8";
         ctx.stroke();
       }
 
@@ -424,6 +500,80 @@ export default function SpaceshipMinigame({
         ctx.fillStyle = shipTrail.thrusterColors[1];
         ctx.fill();
       };
+
+      if (isSleigh) {
+        // SANTA SPACE SLEIGH HULL!
+        drawFlame(-14, 24, 1.0);
+        drawFlame(0, 26, 1.15);
+        drawFlame(14, 24, 1.0);
+
+        // Golden curved sleigh runners on both sides
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-26, 24);
+        ctx.lineTo(-26, -12);
+        ctx.quadraticCurveTo(-26, -24, -18, -28);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(26, 24);
+        ctx.lineTo(26, -12);
+        ctx.quadraticCurveTo(26, -24, 18, -28);
+        ctx.stroke();
+
+        // Runner struts
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-25, 14);
+        ctx.lineTo(-16, 14);
+        ctx.moveTo(-25, -4);
+        ctx.lineTo(-16, -4);
+        ctx.moveTo(25, 14);
+        ctx.lineTo(16, 14);
+        ctx.moveTo(25, -4);
+        ctx.lineTo(16, -4);
+        ctx.stroke();
+
+        // Main crimson sleigh body
+        ctx.beginPath();
+        ctx.moveTo(0, -31);
+        ctx.quadraticCurveTo(20, -16, 19, 22);
+        ctx.lineTo(-19, 22);
+        ctx.quadraticCurveTo(-20, -16, 0, -31);
+        ctx.closePath();
+        ctx.fillStyle = "#dc2626";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#facc15";
+        ctx.stroke();
+
+        // Festive green gift sack in back
+        ctx.beginPath();
+        ctx.roundRect(-13, 6, 26, 13, 6);
+        ctx.fillStyle = "#16a34a";
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Cockpit dome
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 9, 11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#bae6fd";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // Glowing Bethlehem Star ornament on sleigh nose
+        drawStarShape(0, -22, 6, 2.8, "#fde047");
+
+        ctx.restore();
+        return;
+      }
 
       if (stage === 1) {
         drawFlame(0, 22, 1.1);
@@ -494,33 +644,79 @@ export default function SpaceshipMinigame({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const w = worldRef.current;
+      const isXmas = arenaMode === "christmas";
 
-      // Clear & draw vibrant cosmic backdrop
+      // Clear & draw vibrant backdrop (Winter Aurora vs Classic Space)
       const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      grad.addColorStop(0, "#09122e");
-      grad.addColorStop(0.55, "#152a64");
-      grad.addColorStop(1, "#0f1f4a");
+      if (isXmas) {
+        grad.addColorStop(0, "#051923");
+        grad.addColorStop(0.45, "#0d3538");
+        grad.addColorStop(0.85, "#15264c");
+        grad.addColorStop(1, "#1e1b4b");
+      } else {
+        grad.addColorStop(0, "#09122e");
+        grad.addColorStop(0.55, "#152a64");
+        grad.addColorStop(1, "#0f1f4a");
+      }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Decorative distant colorful planets
-      ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.beginPath();
-      ctx.arc(88, 120, 42, 0, Math.PI * 2);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(88, 120, 68, 14, -0.3, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      if (isXmas) {
+        // Gentle Aurora Borealis ribbons
+        ctx.save();
+        const t = now * 0.0007;
+        const aurora1 = ctx.createLinearGradient(0, 40, CANVAS_W, 240);
+        aurora1.addColorStop(0, "rgba(16, 185, 129, 0)");
+        aurora1.addColorStop(0.35, "rgba(52, 211, 153, 0.22)");
+        aurora1.addColorStop(0.65, "rgba(56, 189, 248, 0.18)");
+        aurora1.addColorStop(1, "rgba(250, 204, 21, 0)");
+        ctx.fillStyle = aurora1;
+        ctx.beginPath();
+        ctx.moveTo(0, 120);
+        for (let px = 0; px <= CANVAS_W; px += 45) {
+          const py = 95 + Math.sin(px * 0.012 + t) * 28;
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(CANVAS_W, 230);
+        ctx.lineTo(0, 230);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.beginPath();
-      ctx.arc(465, 250, 30, 0, Math.PI * 2);
-      ctx.fillStyle = "#f97316";
-      ctx.fill();
-      ctx.restore();
+        // Distant Snowy North Pole Moon + Bethlehem Star
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.arc(96, 125, 40, 0, Math.PI * 2);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(96, 125, 64, 13, -0.25, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.5;
+        drawStarShape(455, 105, 16, 5, "#fef08a");
+        ctx.restore();
+      } else {
+        // Decorative distant colorful planets
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.arc(88, 120, 42, 0, Math.PI * 2);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(88, 120, 68, 14, -0.3, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(465, 250, 30, 0, Math.PI * 2);
+        ctx.fillStyle = "#f97316";
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Animated scrolling stars
       for (const s of w.bgStars) {
@@ -537,6 +733,25 @@ export default function SpaceshipMinigame({
         ctx.fill();
       }
 
+      // Falling Snowflakes in Christmas Mode (always gently animated on menu & during flight)
+      if (isXmas) {
+        for (const sf of w.snowflakes) {
+          if (gameState !== "PAUSED") {
+            sf.y += sf.speed * dt * (gameState === "PLAYING" ? 1.25 : 0.65);
+            sf.swayPhase += dt * 2.1;
+            if (sf.y > CANVAS_H + 8) {
+              sf.y = -8;
+              sf.x = Math.random() * CANVAS_W;
+            }
+          }
+          const drawX = sf.x + Math.sin(sf.swayPhase) * sf.swayAmp * 0.35;
+          ctx.fillStyle = `rgba(240, 249, 255, ${sf.alpha})`;
+          ctx.beginPath();
+          ctx.arc(drawX, sf.y, sf.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       if (gameState === "PLAYING") {
         w.elapsed += dt;
 
@@ -551,18 +766,20 @@ export default function SpaceshipMinigame({
         w.shipX = Math.max(34, Math.min(CANVAS_W - 34, w.shipX));
 
         // Emit thruster trail particles
-        if (Math.random() < 0.7) {
+        if (Math.random() < 0.72) {
           const trailCol =
             shipTrail.laserStyle === "rainbow"
               ? `hsl(${(w.elapsed * 260) % 360}, 95%, 62%)`
+              : shipTrail.laserStyle === "festive"
+              ? ["#ef4444", "#22c55e", "#facc15"][Math.floor(Math.random() * 3)]
               : shipTrail.thrusterColors[Math.random() < 0.5 ? 0 : 1];
           w.particles.push({
-            x: w.shipX + (Math.random() - 0.5) * 14,
+            x: w.shipX + (Math.random() - 0.5) * 16,
             y: w.shipY + 26,
-            vx: (Math.random() - 0.5) * 28,
+            vx: (Math.random() - 0.5) * 32,
             vy: 90 + Math.random() * 80,
-            life: 0.25,
-            maxLife: 0.25,
+            life: 0.28,
+            maxLife: 0.28,
             color: trailCol,
             size: 3.5 + Math.random() * 2.5,
           });
@@ -570,7 +787,8 @@ export default function SpaceshipMinigame({
 
         // Timers
         if (w.invulnTimer > 0) w.invulnTimer = Math.max(0, w.invulnTimer - dt);
-        if (w.doubleLaserTimer > 0) w.doubleLaserTimer = Math.max(0, w.doubleLaserTimer - dt);
+        if (w.doubleLaserTimer > 0)
+          w.doubleLaserTimer = Math.max(0, w.doubleLaserTimer - dt);
         if (w.magnetTimer > 0) w.magnetTimer = Math.max(0, w.magnetTimer - dt);
         if (w.comboTimer > 0) {
           w.comboTimer -= dt;
@@ -582,32 +800,64 @@ export default function SpaceshipMinigame({
         const fireInterval = w.doubleLaserTimer > 0 ? 0.16 : 0.24;
         if (w.fireCooldown <= 0) {
           w.fireCooldown = fireInterval;
+          w.shotIndex += 1;
           playLaserSound();
 
-          const bulletColor =
-            shipTrail.laserStyle === "rainbow"
-              ? `hsl(${(w.elapsed * 320) % 360}, 95%, 65%)`
-              : shipTrail.laserColor;
-          const isStar = shipTrail.laserStyle === "star";
+          let bulletColor = shipTrail.laserColor;
+          let bulletShape: LaserBullet["shape"] = "beam";
+
+          if (shipTrail.laserStyle === "rainbow") {
+            bulletColor = `hsl(${(w.elapsed * 320) % 360}, 95%, 65%)`;
+          } else if (shipTrail.laserStyle === "star") {
+            bulletShape = "star";
+          } else if (shipTrail.laserStyle === "frost") {
+            bulletShape = "frost";
+            bulletColor = "#bae6fd";
+          } else if (shipTrail.laserStyle === "festive") {
+            bulletShape = "star";
+            bulletColor = ["#ef4444", "#22c55e", "#facc15"][w.shotIndex % 3];
+          } else if (shipTrail.laserStyle === "candy") {
+            bulletShape = "candy";
+            bulletColor = "#ef4444";
+          }
 
           const isSpread =
             w.doubleLaserTimer > 0 ||
             shipTrail.laserStyle === "twin" ||
-            shipTrail.laserStyle === "hyper";
+            shipTrail.laserStyle === "hyper" ||
+            shipTrail.laserStyle === "candy";
 
           if (isSpread) {
             w.lasers.push(
-              { x: w.shipX - 13, y: w.shipY - 22, vx: -15, vy: -580, color: bulletColor, isStar },
-              { x: w.shipX + 13, y: w.shipY - 22, vx: 15, vy: -580, color: bulletColor, isStar }
+              {
+                x: w.shipX - 13,
+                y: w.shipY - 22,
+                vx: -15,
+                vy: -580,
+                color: bulletColor,
+                shape: bulletShape,
+              },
+              {
+                x: w.shipX + 13,
+                y: w.shipY - 22,
+                vx: 15,
+                vy: -580,
+                color: bulletColor,
+                shape: bulletShape,
+              }
             );
-            if (w.doubleLaserTimer > 0 && shipTrail.laserStyle === "hyper") {
+            if (
+              w.doubleLaserTimer > 0 &&
+              (shipTrail.laserStyle === "hyper" ||
+                shipTrail.laserStyle === "candy")
+            ) {
               w.lasers.push({
                 x: w.shipX,
                 y: w.shipY - 30,
                 vx: 0,
                 vy: -620,
                 color: "#fde047",
-                isStar: true,
+                shape: "star",
               });
             }
           } else {
@@ -617,12 +867,12 @@ export default function SpaceshipMinigame({
               vx: 0,
               vy: -580,
               color: bulletColor,
-              isStar,
+              shape: bulletShape,
             });
           }
         }
 
-        // Spawn Meteors (smooth progressive difficulty)
+        // Spawn Meteors (or Ice Comets & Giant Snowballs in Christmas Mode)
         const difficulty = 1 + Math.min(1.8, w.elapsed / 35);
         w.meteorSpawnTimer -= dt;
         if (w.meteorSpawnTimer <= 0) {
@@ -642,7 +892,17 @@ export default function SpaceshipMinigame({
             maxHp: hp,
             angle: Math.random() * Math.PI * 2,
             rotSpeed: (Math.random() - 0.5) * 3.2,
-            hue: isBig ? "#ea580c" : isMed ? "#94a3b8" : "#a855f7",
+            hue: isXmas
+              ? isBig
+                ? "#38bdf8"
+                : isMed
+                ? "#bae6fd"
+                : "#f1f5f9"
+              : isBig
+              ? "#ea580c"
+              : isMed
+              ? "#94a3b8"
+              : "#a855f7",
             craterSeed: Math.random() * 10,
           });
         }
@@ -667,7 +927,7 @@ export default function SpaceshipMinigame({
           });
         }
 
-        // Spawn Golden Treasure Chests (up to 2 per round!)
+        // Spawn Golden Treasure Chests / Wrapped Christmas Presents (up to 2 per round!)
         if (w.chestsCaught < 2) {
           w.chestSpawnTimer -= dt;
           if (w.chestSpawnTimer <= 0) {
@@ -693,7 +953,7 @@ export default function SpaceshipMinigame({
           }
         }
 
-        // Update Meteors & Laser Collisions
+        // Update Meteors & Collisions
         for (let i = w.meteors.length - 1; i >= 0; i--) {
           const m = w.meteors[i];
           m.x += m.vx * dt;
@@ -706,7 +966,6 @@ export default function SpaceshipMinigame({
             continue;
           }
 
-          // Check Laser Hits
           let destroyed = false;
           for (let j = w.lasers.length - 1; j >= 0; j--) {
             const l = w.lasers[j];
@@ -714,17 +973,16 @@ export default function SpaceshipMinigame({
             if (dist < m.r + 8) {
               w.lasers.splice(j, 1);
               m.hp -= 1;
-              spawnParticles(l.x, l.y, "#fde047", 5);
+              spawnParticles(l.x, l.y, isXmas ? "#e0f2fe" : "#fde047", 5);
               if (m.hp <= 0) {
                 destroyed = true;
                 playMeteorPopSound();
                 w.meteorsDestroyed += 1;
-                w.score += (m.maxHp * 15) * w.combo;
+                w.score += m.maxHp * 15 * w.combo;
                 w.combo = Math.min(5, w.combo + 1);
                 w.comboTimer = 3.2;
                 w.superCharge = Math.min(100, w.superCharge + 8);
                 spawnParticles(m.x, m.y, m.hue, 14);
-                // Chance to drop a collectible star on meteor explosion
                 if (Math.random() < 0.38) {
                   w.pickups.push({
                     x: m.x,
@@ -742,7 +1000,6 @@ export default function SpaceshipMinigame({
           }
           if (destroyed) continue;
 
-          // Check Ship Collision
           const shipDist = Math.hypot(m.x - w.shipX, m.y - w.shipY);
           if (shipDist < m.r + 22 && w.invulnTimer <= 0) {
             w.meteors.splice(i, 1);
@@ -770,7 +1027,6 @@ export default function SpaceshipMinigame({
           p.pulse += dt * 6;
           p.y += p.vy * dt;
 
-          // Star magnet pulls stars toward ship
           if (w.magnetTimer > 0 && p.kind === "star") {
             const dx = w.shipX - p.x;
             const dy = w.shipY - p.y;
@@ -802,16 +1058,17 @@ export default function SpaceshipMinigame({
             } else if (p.kind === "double_laser") {
               playStarCollectSound();
               w.doubleLaserTimer = 7.5;
-              spawnParticles(p.x, p.y, "#f97316", 12);
+              spawnParticles(p.x, p.y, isXmas ? "#ef4444" : "#f97316", 12);
             } else if (p.kind === "magnet") {
               playStarCollectSound();
               w.magnetTimer = 8;
-              spawnParticles(p.x, p.y, "#c084fc", 12);
+              spawnParticles(p.x, p.y, isXmas ? "#facc15" : "#c084fc", 12);
             } else if (p.kind === "chest") {
-              playChestOpenSound();
+              if (isXmas) playChristmasJingleChime();
+              else playChestOpenSound();
               w.chestsCaught += 1;
               w.score += 100;
-              spawnParticles(p.x, p.y, "#fbbf24", 18);
+              spawnParticles(p.x, p.y, isXmas ? "#ef4444" : "#fbbf24", 18);
             }
           }
         }
@@ -825,7 +1082,6 @@ export default function SpaceshipMinigame({
           if (pt.life <= 0) w.particles.splice(i, 1);
         }
 
-        // Throttled HUD sync (~10fps for crisp zero-jank HUD)
         hudTick += dt;
         if (hudTick >= 0.1) {
           hudTick = 0;
@@ -846,8 +1102,18 @@ export default function SpaceshipMinigame({
 
       // Draw Lasers
       for (const l of w.lasers) {
-        if (l.isStar) {
-          drawStarShape(l.x, l.y, 7, 3.2, l.color);
+        if (l.shape === "star") {
+          drawStarShape(l.x, l.y, 7.5, 3.4, l.color);
+        } else if (l.shape === "frost") {
+          drawSnowflakeBolt(l.x, l.y, 7, l.color);
+        } else if (l.shape === "candy") {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.roundRect(l.x - 3.5, l.y - 11, 7, 20, 3.5);
+          ctx.fill();
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(l.x - 3.5, l.y - 9, 7, 5);
+          ctx.fillRect(l.x - 3.5, l.y + 1, 7, 5);
         } else {
           ctx.fillStyle = l.color;
           ctx.beginPath();
@@ -863,22 +1129,42 @@ export default function SpaceshipMinigame({
         const s = 1 + Math.sin(p.pulse) * 0.1;
         ctx.scale(s, s);
         if (p.kind === "star") {
-          drawStarShape(0, 0, 14, 6.5, "#fde047");
-          ctx.strokeStyle = "#b45309";
+          drawStarShape(0, 0, isXmas ? 15 : 14, isXmas ? 5.5 : 6.5, "#fde047");
+          ctx.strokeStyle = isXmas ? "#fef9c3" : "#b45309";
           ctx.lineWidth = 2;
           ctx.stroke();
         } else if (p.kind === "chest") {
-          ctx.fillStyle = "#f59e0b";
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(-18, -14, 36, 28, 7);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "#78350f";
-          ctx.fillRect(-18, -2, 36, 5);
-          ctx.fillStyle = "#fef08a";
-          ctx.fillRect(-5, -5, 10, 10);
+          if (isXmas) {
+            // Wrapped Red & Gold Christmas Gift Box!
+            ctx.fillStyle = "#dc2626";
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(-17, -14, 34, 28, 6);
+            ctx.fill();
+            ctx.stroke();
+            // Gold ribbons
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(-3.5, -14, 7, 28);
+            ctx.fillRect(-17, -3.5, 34, 7);
+            // Ribbon bow on top
+            ctx.beginPath();
+            ctx.ellipse(-6, -16, 6, 3.5, -0.35, 0, Math.PI * 2);
+            ctx.ellipse(6, -16, 6, 3.5, 0.35, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = "#f59e0b";
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-18, -14, 36, 28, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(-18, -2, 36, 5);
+            ctx.fillStyle = "#fef08a";
+            ctx.fillRect(-5, -5, 10, 10);
+          }
         } else {
           ctx.beginPath();
           ctx.arc(0, 0, 16, 0, Math.PI * 2);
@@ -886,7 +1172,11 @@ export default function SpaceshipMinigame({
             p.kind === "shield"
               ? "#0ea5e9"
               : p.kind === "double_laser"
-              ? "#f97316"
+              ? isXmas
+                ? "#dc2626"
+                : "#f97316"
+              : isXmas
+              ? "#ca8a04"
               : "#a855f7";
           ctx.fill();
           ctx.lineWidth = 2.5;
@@ -897,7 +1187,17 @@ export default function SpaceshipMinigame({
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(
-            p.kind === "shield" ? "🛡️" : p.kind === "double_laser" ? "⚡" : "🧲",
+            p.kind === "shield"
+              ? isXmas
+                ? "❄️"
+                : "🛡️"
+              : p.kind === "double_laser"
+              ? isXmas
+                ? "🍬"
+                : "⚡"
+              : isXmas
+              ? "🦌"
+              : "🧲",
             0,
             1
           );
@@ -905,16 +1205,18 @@ export default function SpaceshipMinigame({
         ctx.restore();
       }
 
-      // Draw Meteors
+      // Draw Meteors / Ice Comets & Snowballs
       for (const m of w.meteors) {
         ctx.save();
         ctx.translate(m.x, m.y);
         ctx.rotate(m.angle);
         ctx.beginPath();
-        const sides = 8;
+        const sides = isXmas ? 10 : 8;
         for (let s = 0; s < sides; s++) {
           const ang = (Math.PI * 2 * s) / sides;
-          const jitter = 0.84 + ((s * 3 + Math.floor(m.craterSeed)) % 3) * 0.08;
+          const jitter = isXmas
+            ? 0.9 + ((s * 3 + Math.floor(m.craterSeed)) % 2) * 0.08
+            : 0.84 + ((s * 3 + Math.floor(m.craterSeed)) % 3) * 0.08;
           const px = Math.cos(ang) * m.r * jitter;
           const py = Math.sin(ang) * m.r * jitter;
           if (s === 0) ctx.moveTo(px, py);
@@ -924,22 +1226,23 @@ export default function SpaceshipMinigame({
         ctx.fillStyle = m.hue;
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "#1e293b";
+        ctx.strokeStyle = isXmas ? "#0369a1" : "#1e293b";
         ctx.stroke();
 
-        // Cartoon crater highlight
+        // Highlight / Crater
         ctx.beginPath();
-        ctx.arc(-m.r * 0.28, -m.r * 0.2, m.r * 0.22, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+        ctx.arc(-m.r * 0.28, -m.r * 0.22, m.r * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = isXmas
+          ? "rgba(255, 255, 255, 0.72)"
+          : "rgba(15, 23, 42, 0.28)";
         ctx.fill();
         ctx.restore();
 
-        // HP bar on tough meteors
         if (m.maxHp > 1) {
           const bw = m.r * 1.5;
           ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
           ctx.fillRect(m.x - bw / 2, m.y - m.r - 10, bw, 5);
-          ctx.fillStyle = "#fde047";
+          ctx.fillStyle = isXmas ? "#7dd3fc" : "#fde047";
           ctx.fillRect(m.x - bw / 2, m.y - m.r - 10, (bw * m.hp) / m.maxHp, 5);
         }
       }
@@ -954,7 +1257,7 @@ export default function SpaceshipMinigame({
       }
       ctx.globalAlpha = 1;
 
-      // Draw Player Ship
+      // Draw Player Ship or Santa Space Sleigh
       drawShip(w);
 
       rafRef.current = window.requestAnimationFrame(renderFrame);
@@ -966,7 +1269,7 @@ export default function SpaceshipMinigame({
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [gameState, shipEvolution.current.stage, shipTrail, finishRound]);
+  }, [gameState, arenaMode, shipEvolution.current.stage, shipTrail, finishRound]);
 
   const handlePointerMove = (clientX: number) => {
     if (gameState !== "PLAYING" || !canvasRef.current) return;
@@ -977,7 +1280,7 @@ export default function SpaceshipMinigame({
 
   const handleOpenCaughtChest = async () => {
     if (!roundSummary || roundSummary.chestsRemainingToOpen <= 0) return;
-    const res = await onOpenMinigameChest();
+    const res = await onOpenMinigameChest(roundSummary.arenaMode);
     setOpeningChestResult(res);
     setRoundSummary((prev) =>
       prev
@@ -991,28 +1294,44 @@ export default function SpaceshipMinigame({
 
   const xpCapPercent = Math.min(
     100,
-    Math.round((xpEconomy.todayMinigameXp / Math.max(1, xpEconomy.dailyMinigameXpCap)) * 100)
+    Math.round(
+      (xpEconomy.todayMinigameXp / Math.max(1, xpEconomy.dailyMinigameXpCap)) * 100
+    )
   );
 
   return (
     <div className="flex flex-col gap-6" id="spaceship-minigame-view">
       <MysteryChestModal
-        chestTitle="Baú Espacial Capturado!"
+        chestTitle={
+          roundSummary?.arenaMode === "christmas"
+            ? "Presente de Natal Capturado!"
+            : "Baú Espacial Capturado!"
+        }
         result={openingChestResult}
         onClose={() => setOpeningChestResult(null)}
       />
 
       {/* Top Arcade Header & Daily XP Cap Status */}
-      <section className="space-hero-bg space-stars-overlay rounded-3xl p-5 sm:p-6 text-white shadow-xl border-2 border-blue-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section
+        className={`${
+          isHolidayArena
+            ? "christmas-hero-bg christmas-snow-overlay"
+            : "space-hero-bg space-stars-overlay"
+        } rounded-3xl p-5 sm:p-6 text-white shadow-xl border-2 border-blue-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5`}
+      >
         <div>
           <p className="text-xs sm:text-sm font-bold text-amber-300">
-            Arena Espacial · Nave {shipEvolution.current.name}
+            {isHolidayArena
+              ? "Especial de Natal · Neve, Gelo e Presentes!"
+              : `Arena Espacial · Nave ${shipEvolution.current.name}`}
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
-            Corrida de Meteoros
+            {isHolidayArena ? "Corrida Natalina Galáctica" : "Corrida de Meteoros"}
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 font-medium mt-1">
-            Desvie dos meteoros, atire com seu laser, pegue baús dourados e ganhe XP pro Passe do mês!
+            {isHolidayArena
+              ? "Destrua cometas de gelo, pegue bengalas doces e presentes embrulhados para subir seu XP no Passe de Natal!"
+              : "Desvie dos meteoros, atire com seu laser, pegue baús dourados e ganhe XP pro Passe!"}
           </p>
         </div>
 
@@ -1044,12 +1363,45 @@ export default function SpaceshipMinigame({
         </div>
       </section>
 
-      {/* Main Arena Split: Game Canvas + Controls / Ship Loadout */}
+      {/* Main Arena Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Game Canvas Stage */}
         <div className="lg:col-span-8 flex flex-col gap-3">
+          {/* Arena Mode Toggle (always visible when not actively mid-flight) */}
+          <div className="grid grid-cols-2 gap-2.5 max-w-[560px] mx-auto w-full">
+            <button
+              type="button"
+              disabled={gameState === "PLAYING"}
+              onClick={() => {
+                playClickSound();
+                setArenaMode("christmas");
+              }}
+              className={`btn-game min-h-[44px] px-3 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 ${
+                isHolidayArena
+                  ? "bg-red-600 text-white shadow-[0_4px_0_0_#991b1b]"
+                  : "btn-game-neutral"
+              }`}
+            >
+              <Snowflake className="w-4 h-4 shrink-0" />
+              Modo Natal (Neve)
+            </button>
+            <button
+              type="button"
+              disabled={gameState === "PLAYING"}
+              onClick={() => {
+                playClickSound();
+                setArenaMode("classic");
+              }}
+              className={`btn-game min-h-[44px] px-3 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 ${
+                !isHolidayArena ? "btn-game-primary" : "btn-game-neutral"
+              }`}
+            >
+              <Rocket className="w-4 h-4 shrink-0" />
+              Espaço Clássico
+            </button>
+          </div>
+
           {/* Unobtrusive Top HUD Bar */}
-          <div className="game-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="game-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 max-w-[560px] mx-auto w-full">
             <div className="flex items-center gap-1.5" aria-label="Vidas restantes">
               {[0, 1, 2].map((idx) => (
                 <Heart
@@ -1100,7 +1452,7 @@ export default function SpaceshipMinigame({
           </div>
 
           {/* Interactive Canvas Container */}
-          <div className="relative rounded-3xl overflow-hidden border-4 border-blue-900/40 bg-[#09122e] shadow-2xl mx-auto w-full max-w-[560px]">
+          <div className="relative rounded-3xl overflow-hidden border-4 border-blue-900/40 bg-[#051923] shadow-2xl mx-auto w-full max-w-[560px]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
@@ -1117,16 +1469,30 @@ export default function SpaceshipMinigame({
 
             {/* TITLE MENU OVERLAY */}
             {gameState === "TITLE_MENU" && (
-              <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center text-white gap-5">
-                <div className="w-20 h-20 rounded-3xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_5px_0_0_#b45309]">
-                  <Rocket className="w-10 h-10" />
+              <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center text-white gap-5">
+                <div
+                  className={`w-20 h-20 rounded-3xl flex items-center justify-center ${
+                    isHolidayArena
+                      ? "bg-red-600 text-amber-300 shadow-[0_5px_0_0_#991b1b]"
+                      : "bg-amber-400 text-slate-950 shadow-[0_5px_0_0_#b45309]"
+                  }`}
+                >
+                  {isHolidayArena ? (
+                    <Snowflake className="w-10 h-10" />
+                  ) : (
+                    <Rocket className="w-10 h-10" />
+                  )}
                 </div>
                 <div>
                   <h2 className="font-display text-3xl font-bold text-white">
-                    Pronto para voar, {profile.name}?
+                    {isHolidayArena
+                      ? `Voo de Natal, ${profile.name}!`
+                      : `Pronto para voar, ${profile.name}?`}
                   </h2>
                   <p className="text-sm text-blue-100 mt-1.5 max-w-sm font-medium leading-relaxed">
-                    Arraste o dedo (ou use as setas ← →) para mover sua nave! Os lasers disparam sozinhos. Capture estrelas e baús dourados!
+                    {isHolidayArena
+                      ? "Arraste o dedo (ou setas ← →) na neve! Destrua cometas de gelo e pegue Presentes de Natal para acelerar o Passe Natal Galáctico!"
+                      : "Arraste o dedo (ou use as setas ← →) para mover sua nave! Os lasers disparam sozinhos. Capture estrelas e baús dourados!"}
                   </p>
                 </div>
 
@@ -1142,7 +1508,7 @@ export default function SpaceshipMinigame({
                   className="btn-game btn-game-gold min-h-[54px] px-8 rounded-2xl text-lg font-display font-bold flex items-center gap-2"
                 >
                   <Play className="w-6 h-6 fill-current" />
-                  Decolar Missão!
+                  {isHolidayArena ? "Decolar na Neve!" : "Decolar Missão!"}
                 </button>
               </div>
             )}
@@ -1185,7 +1551,11 @@ export default function SpaceshipMinigame({
                       NOVO RECORDE PESSOAL!
                     </span>
                   )}
-                  <h2 className="font-display text-3xl font-bold">Fim de Missão!</h2>
+                  <h2 className="font-display text-3xl font-bold">
+                    {roundSummary.arenaMode === "christmas"
+                      ? "Fim do Voo de Natal!"
+                      : "Fim de Missão!"}
+                  </h2>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5 w-full max-w-sm">
@@ -1196,7 +1566,9 @@ export default function SpaceshipMinigame({
                     </p>
                   </div>
                   <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
-                    <p className="text-[11px] font-bold text-blue-200">Meteoros</p>
+                    <p className="text-[11px] font-bold text-blue-200">
+                      {roundSummary.arenaMode === "christmas" ? "Cometas" : "Meteoros"}
+                    </p>
                     <p className="font-mono text-xl font-bold text-orange-300 tabular-nums">
                       {roundSummary.meteorsDestroyed}
                     </p>
@@ -1222,7 +1594,9 @@ export default function SpaceshipMinigame({
                     className="btn-game btn-game-gold w-full max-w-xs min-h-[50px] rounded-2xl font-display text-base font-bold flex items-center justify-center gap-2"
                   >
                     <Gift className="w-5 h-5" />
-                    Abrir Baú Espacial ({roundSummary.chestsRemainingToOpen})!
+                    {roundSummary.arenaMode === "christmas"
+                      ? `Abrir Presente (${roundSummary.chestsRemainingToOpen})!`
+                      : `Abrir Baú Espacial (${roundSummary.chestsRemainingToOpen})!`}
                   </button>
                 )}
 
@@ -1238,13 +1612,15 @@ export default function SpaceshipMinigame({
             )}
           </div>
 
-          {/* Super Burst Tactile Bar below canvas (great for touch & desktop!) */}
+          {/* Super Burst Tactile Bar */}
           <div className="game-card rounded-2xl p-3.5 flex items-center justify-between gap-4 max-w-[560px] mx-auto w-full">
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between text-xs font-bold mb-1">
                 <span className="text-ink flex items-center gap-1">
                   <Zap className="w-4 h-4 text-amber-500 fill-amber-400" />
-                  Super Rajada (Espaço)
+                  {isHolidayArena
+                    ? "Super Nevasca (Espaço)"
+                    : "Super Rajada (Espaço)"}
                 </span>
                 <span className="font-mono text-brand tabular-nums">
                   {hud.superCharge}%
@@ -1254,7 +1630,7 @@ export default function SpaceshipMinigame({
                 <div
                   className={`h-full rounded-full transition-all duration-150 ${
                     hud.superCharge >= 100
-                      ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-500"
+                      ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400"
                       : "bg-brand"
                   }`}
                   style={{ width: `${hud.superCharge}%` }}
@@ -1282,9 +1658,15 @@ export default function SpaceshipMinigame({
         <div className="lg:col-span-4 flex flex-col gap-4">
           <div className="game-card rounded-3xl p-5 flex flex-col gap-4">
             <div>
-              <p className="text-xs font-bold text-brand">Nave Equipada</p>
+              <p className="text-xs font-bold text-brand">
+                {shipTrail.hullShape === "sleigh"
+                  ? "Veículo Especial Equipado"
+                  : "Nave Equipada"}
+              </p>
               <h2 className="font-display text-xl font-bold text-ink">
-                {shipEvolution.current.name}
+                {shipTrail.hullShape === "sleigh"
+                  ? "Trenó Espacial do Noel"
+                  : shipEvolution.current.name}
               </h2>
               <p className="text-xs font-bold text-ink-muted mt-0.5">
                 Rastro ativo: {shipTrail.icon} {shipTrail.name}
@@ -1305,13 +1687,15 @@ export default function SpaceshipMinigame({
               onClick={onGoToHangar}
               className="btn-game btn-game-neutral w-full min-h-[46px] rounded-2xl font-display text-sm font-bold"
             >
-              Trocar Rastro no Hangar
+              Trocar Nave / Rastro no Hangar
             </button>
           </div>
 
           <div className="game-card rounded-3xl p-5 flex flex-col gap-3">
             <h3 className="font-display text-lg font-bold text-ink">
-              Itens Especiais no Espaço
+              {isHolidayArena
+                ? "Itens Especiais de Natal"
+                : "Itens Especiais no Espaço"}
             </h3>
             <div className="flex flex-col gap-2.5 text-xs font-medium text-ink-muted">
               <div className="flex items-center gap-2.5">
@@ -1319,7 +1703,10 @@ export default function SpaceshipMinigame({
                   ⭐
                 </span>
                 <span>
-                  <strong className="text-ink">Estrelas:</strong> aumentam pontos, combo e carregam a Super Rajada.
+                  <strong className="text-ink">
+                    {isHolidayArena ? "Estrelas de Belém:" : "Estrelas:"}
+                  </strong>{" "}
+                  aumentam pontos, combo e carregam a Super Rajada.
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
@@ -1327,15 +1714,23 @@ export default function SpaceshipMinigame({
                   🎁
                 </span>
                 <span>
-                  <strong className="text-ink">Baú Dourado:</strong> abra ao fim do voo para ganhar XP bônus ou itens raros!
+                  <strong className="text-ink">
+                    {isHolidayArena ? "Presente de Natal:" : "Baú Dourado:"}
+                  </strong>{" "}
+                  abra ao fim do voo para ganhar XP bônus ou itens natalinos!
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-brand-soft text-base flex items-center justify-center shrink-0">
-                  🛡️
+                  {isHolidayArena ? "🍬" : "🛡️"}
                 </span>
                 <span>
-                  <strong className="text-ink">Escudo / Laser Duplo / Ímã:</strong> poderes temporários durante o voo!
+                  <strong className="text-ink">
+                    {isHolidayArena
+                      ? "Cristal / Bengala / Rena:"
+                      : "Escudo / Laser Duplo / Ímã:"}
+                  </strong>{" "}
+                  poderes temporários durante o voo!
                 </span>
               </div>
             </div>

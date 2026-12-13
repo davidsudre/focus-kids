@@ -23,6 +23,7 @@ import {
   Zap,
   Crown,
   Gamepad2,
+  Snowflake,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { ExplorerAvatar } from "./FeedbackSystem";
@@ -139,6 +140,8 @@ export default function KidDashboard({
     () => getProfileTitleById(profile.activeTitleId),
     [profile.activeTitleId]
   );
+
+  const isChristmasPassActive = (profile.activePassId || "christmas_2026") === "christmas_2026";
 
   // Recent unread parent feedback messages
   const unreadFeedbacks = useMemo(() => {
@@ -431,11 +434,17 @@ export default function KidDashboard({
 
               <div className="bg-slate-950/25 border border-white/15 rounded-2xl p-3">
                 <p className="text-[11px] font-bold text-blue-200">
-                  XP · Passe {xpEconomy.currentPassTier}/10
+                  {isChristmasPassActive
+                    ? `Natal · Patamar ${xpEconomy.christmasPassTier}/10`
+                    : `XP · Passe ${xpEconomy.currentPassTier}/10`}
                 </p>
                 <p className="font-display text-xl font-bold text-sky-300 mt-0.5 flex items-center gap-1 tabular-nums">
-                  <Zap className="w-4 h-4 fill-sky-300 text-sky-300 shrink-0" />
-                  {xpEconomy.monthlyXp}
+                  {isChristmasPassActive ? (
+                    <Snowflake className="w-4 h-4 text-emerald-300 shrink-0" />
+                  ) : (
+                    <Zap className="w-4 h-4 fill-sky-300 text-sky-300 shrink-0" />
+                  )}
+                  {isChristmasPassActive ? xpEconomy.christmasXp : xpEconomy.monthlyXp}
                 </p>
               </div>
 
@@ -459,7 +468,7 @@ export default function KidDashboard({
               </div>
             </div>
 
-            {/* Quick Launch Row: Monthly Battle Pass & Spaceship Minigame */}
+            {/* Quick Launch Row: Battle Pass (Natal Galáctico / Espacial) & Spaceship Minigame */}
             {(onNavigateToPass || onNavigateToGame) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {onNavigateToPass && (
@@ -469,14 +478,22 @@ export default function KidDashboard({
                     className={`btn-game min-h-[46px] px-4 rounded-2xl text-xs sm:text-sm font-display font-bold flex items-center justify-between gap-2 ${
                       xpEconomy.unclaimedRewardsCount > 0
                         ? "btn-game-gold"
+                        : isChristmasPassActive
+                        ? "bg-red-600 hover:bg-red-500 text-white shadow-[0_4px_0_0_#991b1b]"
                         : "bg-white/15 hover:bg-white/20 text-white border border-white/25 shadow-[0_4px_0_0_rgba(15,23,42,0.35)]"
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
-                      <Crown className="w-4 h-4 shrink-0" />
+                      {isChristmasPassActive ? (
+                        <Snowflake className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <Crown className="w-4 h-4 shrink-0" />
+                      )}
                       <span className="truncate">
                         {xpEconomy.unclaimedRewardsCount > 0
                           ? `Resgatar ${xpEconomy.unclaimedRewardsCount} item(ns) no Passe!`
+                          : isChristmasPassActive
+                          ? `Especial: Natal Galáctico (${xpEconomy.christmasPassTier}/10)`
                           : `Passe · ${getSeasonDisplayNamePT(xpEconomy.currentMonthKey)}`}
                       </span>
                     </span>

@@ -294,3 +294,33 @@ export function playChestOpenSound() {
     osc.stop(start + 0.38);
   });
 }
+
+export function playChristmasJingleChime() {
+  if (!soundEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // Crisp celesta holiday chime (E5 - E5 - E5 - G5 - C6)
+  const chimeNotes = [
+    { freq: 659.25, offset: 0, dur: 0.16 },
+    { freq: 659.25, offset: 0.09, dur: 0.16 },
+    { freq: 783.99, offset: 0.18, dur: 0.22 },
+    { freq: 1046.5, offset: 0.28, dur: 0.36 },
+  ];
+
+  chimeNotes.forEach(({ freq, offset, dur }) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + offset;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.055, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+  });
+}
+

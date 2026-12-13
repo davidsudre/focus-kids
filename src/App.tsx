@@ -12,6 +12,7 @@ import {
   PointAdjustment,
   SpaceThemeId,
   XpEvent,
+  BattlePassSeasonId,
 } from "./types";
 import {
   DEFAULT_MISSIONS,
@@ -43,6 +44,7 @@ import {
   Rocket,
   Gamepad2,
   Zap,
+  Snowflake,
 } from "lucide-react";
 import {
   collection,
@@ -63,6 +65,7 @@ import {
   playPointsApprovedSound,
   playRewardClaimedSound,
   playChestOpenSound,
+  playChristmasJingleChime,
 } from "./lib/sounds";
 import {
   computeLedgerSummary,
@@ -74,7 +77,7 @@ import {
   formatShortDateBR,
 } from "./lib/analyticsEngine";
 import {
-  BATTLE_PASS_TIERS,
+  BATTLE_PASS_SEASONS,
   BattlePassRewardSlot,
   DARK_THEME_IDS,
   MysteryChestResult,
@@ -136,8 +139,9 @@ export default function App() {
   const [redemptionsLoaded, setRedemptionsLoaded] = useState(false);
   const [adjustmentsLoaded, setAdjustmentsLoaded] = useState(false);
 
-  // Deduplication lock for daily auto-reset
+  // Deduplication lock for daily auto-reset & one-time Natal Galáctico baseline stamp
   const resetLockRef = useRef<string | null>(null);
+  const christmasInitRef = useRef(false);
 
   // Modern Toast & Confirmation Dialog states (zero window.alert / window.confirm)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -431,12 +435,24 @@ export default function App() {
     [approvals, pointAdjustments, xpEvents, effectiveProfile]
   );
 
-  // 3. Synchronize active Space Theme (8 themes: 5 light + 3 dark) with DOM tokens
+  // 3. Synchronize active Space / Christmas Theme (10 themes: 6 light + 4 dark) with DOM tokens
   useEffect(() => {
     const themeId: SpaceThemeId = effectiveProfile.activeThemeId || "lunar";
     document.documentElement.dataset.theme = themeId;
     document.documentElement.classList.toggle("dark", DARK_THEME_IDS.includes(themeId));
   }, [effectiveProfile.activeThemeId]);
+
+  // 3B. Stamp independent Natal Galáctico start timestamp once so Christmas XP starts cleanly from 0
+  useEffect(() => {
+    if (!profileLoaded || christmasInitRef.current) return;
+    if (!profile.christmas2026StartAt) {
+      christmasInitRef.current = true;
+      updateDoc(doc(db, "profiles", "bernardo"), {
+        christmas2026StartAt: new Date().toISOString(),
+        activePassId: profile.activePassId || "christmas_2026",
+      }).catch((err) => console.error("Error initializing Christmas Pass baseline:", err));
+    }
+  }, [profileLoaded, profile.christmas2026StartAt, profile.activePassId]);
 
   // 4. Auto-sync Firestore profile doc whenever ledger truth differs (self-healing points + real streak)
   useEffect(() => {
@@ -1113,30 +1129,54 @@ export default function App() {
     });
   };
 
+  const activePassId: BattlePassSeasonId =
+    effectiveProfile.activePassId || "christmas_2026";
+
+  const handleSelectPassSeason = async (seasonId: BattlePassSeasonId) => {
+    playClickSound();
+    try {
+      await updateDoc(doc(db, "profiles", "bernardo"), {
+        activePassId: seasonId,
+      });
+    } catch (e) {
+      console.error("Select pass season error:", e);
+    }
+  };
+
   const handleClaimPassReward = async (
+    seasonId: BattlePassSeasonId,
     tierNumber: number,
     track: "free" | "premium",
     slot: BattlePassRewardSlot
   ): Promise<MysteryChestResult | null> => {
-    const tierObj = BATTLE_PASS_TIERS.find((t) => t.tier === tierNumber);
+    const seasonMeta = BATTLE_PASS_SEASONS[seasonId];
+    const tierObj = seasonMeta.tiers.find((t) => t.tier === tierNumber);
     if (!tierObj) return null;
 
-    if (xpEconomy.monthlyXp < tierObj.requiredMonthlyXp) {
+    const isChristmas = seasonId === "christmas_2026";
+    const seasonXp = isChristmas ? xpEconomy.christmasXp : xpEconomy.monthlyXp;
+
+    if (seasonXp < tierObj.requiredMonthlyXp) {
       addToast(
         "info",
         "XP insuficiente",
-        `Alcance ${tierObj.requiredMonthlyXp} XP neste mês para liberar o Patamar ${tierNumber}.`
+        `Alcance ${tierObj.requiredMonthlyXp} XP nesta temporada para liberar o Patamar ${tierNumber}.`
       );
       return null;
     }
 
-    if (track === "premium" && !xpEconomy.hasPremiumPassThisMonth) {
+    if (
+      track === "premium" &&
+      !seasonMeta.isFreePremiumGift &&
+      !xpEconomy.hasPremiumPassThisMonth
+    ) {
       addToast("info", "Trilha Premium", "Ative o Passe Premium deste mês para resgatar este item.");
       return null;
     }
 
     const currentMonthKey = xpEconomy.currentMonthKey;
-    const claimKey = `${currentMonthKey}:${slot.slotKey}`;
+    const claimPrefix = isChristmas ? "christmas_2026" : currentMonthKey;
+    const claimKey = `${claimPrefix}:${slot.slotKey}`;
     const existingClaims = effectiveProfile.claimedPassRewards || [];
     if (existingClaims.includes(claimKey)) {
       return null;
@@ -1145,8 +1185,8 @@ export default function App() {
     const unlockedSet = new Set<string>([
       "avatar_cadet",
       "theme_lunar",
-      "trail_classic",
-      "title_cadet",
+      "trail_solar",
+      "title_piloto",
       ...(effectiveProfile.unlockedCosmetics || []),
     ]);
 
@@ -1157,7 +1197,8 @@ export default function App() {
         const result = rollMysteryChestReward(
           Array.from(unlockedSet),
           slot.chestMinXp ?? 40,
-          slot.chestMaxXp ?? 90
+          slot.chestMaxXp ?? 90,
+          isChristmas
         );
         if (result.unlockedItem) {
           unlockedSet.add(result.unlockedItem.id);
@@ -1170,8 +1211,9 @@ export default function App() {
           monthKey: currentMonthKey,
           source: "chest",
           amount: result.xpBonus,
-          label: `${slot.title} (Patamar ${tierNumber})`,
+          label: `${slot.title} (${seasonMeta.shortLabel} · Patamar ${tierNumber})`,
           icon: "🎁",
+          seasonId,
         };
         await setDoc(doc(db, "xpEvents", chestEvent.id), chestEvent);
         await updateDoc(doc(db, "profiles", "bernardo"), {
@@ -1180,11 +1222,12 @@ export default function App() {
         });
         await logActivity(
           "battle_pass_claimed",
-          `Abriu ${slot.title} no Passe (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
+          `Abriu ${slot.title} em ${seasonMeta.shortLabel} (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
           0,
           "🎁"
         );
-        playChestOpenSound();
+        if (isChristmas) playChristmasJingleChime();
+        else playChestOpenSound();
         return result;
       }
 
@@ -1198,14 +1241,15 @@ export default function App() {
       });
       await logActivity(
         "battle_pass_claimed",
-        `Resgatou no Passe (Patamar ${tierNumber}): ${slot.title}`,
+        `Resgatou em ${seasonMeta.shortLabel} (Patamar ${tierNumber}): ${slot.title}`,
         0,
         slot.icon
       );
-      playPointsApprovedSound();
+      if (isChristmas) playChristmasJingleChime();
+      else playPointsApprovedSound();
       addToast(
         "celebration",
-        "Item resgatado no Passe!",
+        isChristmas ? "Presente de Natal resgatado!" : "Item resgatado no Passe!",
         `${slot.title} já foi enviado para o seu Hangar.`
       );
       return null;
@@ -1222,6 +1266,7 @@ export default function App() {
     starsCollected: number;
     chestsCaught: number;
     rawXpEarned: number;
+    arenaMode: "christmas" | "classic";
   }): Promise<{ awardedXp: number; newRecord: boolean }> => {
     const awardedXp = Math.max(
       0,
@@ -1230,6 +1275,9 @@ export default function App() {
     const prevRecord = effectiveProfile.minigameHighScore || 0;
     const newRecord = payload.score > prevRecord;
     const currentMonthKey = getCurrentMonthKey();
+    const isHolidayRun = payload.arenaMode === "christmas";
+    const runTitle = isHolidayRun ? "Corrida Natalina Galáctica" : "Corrida de Meteoros";
+    const runIcon = isHolidayRun ? "🎄" : "🚀";
 
     try {
       if (awardedXp > 0) {
@@ -1240,8 +1288,10 @@ export default function App() {
           monthKey: currentMonthKey,
           source: "minigame",
           amount: awardedXp,
-          label: `Corrida de Meteoros (${payload.score} pts)`,
-          icon: "🚀",
+          label: `${runTitle} (${payload.score} pts)`,
+          icon: runIcon,
+          arenaMode: payload.arenaMode,
+          ...(isHolidayRun ? { seasonId: "christmas_2026" as const } : {}),
         };
         await setDoc(doc(db, "xpEvents", xpEv.id), xpEv);
       }
@@ -1255,9 +1305,9 @@ export default function App() {
       if (awardedXp > 0 || newRecord) {
         await logActivity(
           "minigame_played",
-          `Jogou Corrida de Meteoros: ${payload.score} pts${awardedXp > 0 ? ` (+${awardedXp} XP)` : ""}${newRecord ? " · Novo Recorde!" : ""}`,
+          `Jogou ${runTitle}: ${payload.score} pts${awardedXp > 0 ? ` (+${awardedXp} XP)` : ""}${newRecord ? " · Novo Recorde!" : ""}`,
           0,
-          "🚀"
+          runIcon
         );
       }
 
@@ -1265,13 +1315,15 @@ export default function App() {
         addToast(
           "celebration",
           `Novo Recorde: ${payload.score} pts!`,
-          `Você ganhou +${awardedXp} XP para o seu Passe de Batalha!`
+          `Você ganhou +${awardedXp} XP para o seu Passe!`
         );
       } else if (awardedXp > 0) {
         addToast(
           "success",
           `+${awardedXp} XP conquistados!`,
-          "Seu Passe de Batalha e nível espacial subiram!"
+          isHolidayRun
+            ? "Seu Passe Natal Galáctico e nível espacial subiram!"
+            : "Seu Passe de Batalha e nível espacial subiram!"
         );
       }
     } catch (e) {
@@ -1281,16 +1333,24 @@ export default function App() {
     return { awardedXp, newRecord };
   };
 
-  const handleOpenMinigameChest = async (): Promise<MysteryChestResult> => {
+  const handleOpenMinigameChest = async (
+    arenaMode: "christmas" | "classic"
+  ): Promise<MysteryChestResult> => {
+    const isHolidayChest = arenaMode === "christmas";
     const unlockedSet = new Set<string>([
       "avatar_cadet",
       "theme_lunar",
-      "trail_classic",
-      "title_cadet",
+      "trail_solar",
+      "title_piloto",
       ...(effectiveProfile.unlockedCosmetics || []),
     ]);
 
-    const result = rollMysteryChestReward(Array.from(unlockedSet), 30, 75);
+    const result = rollMysteryChestReward(
+      Array.from(unlockedSet),
+      30,
+      75,
+      isHolidayChest
+    );
     const currentMonthKey = getCurrentMonthKey();
 
     try {
@@ -1308,17 +1368,22 @@ export default function App() {
         monthKey: currentMonthKey,
         source: "chest",
         amount: result.xpBonus,
-        label: "Baú Espacial do Minigame",
+        label: isHolidayChest
+          ? "Presente de Natal do Minigame"
+          : "Baú Espacial do Minigame",
         icon: "🎁",
+        arenaMode,
+        ...(isHolidayChest ? { seasonId: "christmas_2026" as const } : {}),
       };
       await setDoc(doc(db, "xpEvents", chestEvent.id), chestEvent);
       await logActivity(
         "battle_pass_claimed",
-        `Abriu Baú Espacial do Minigame (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
+        `Abriu ${isHolidayChest ? "Presente de Natal" : "Baú Espacial"} do Minigame (+${result.xpBonus} XP${result.unlockedItem ? ` + ${result.unlockedItem.label}` : ""})`,
         0,
         "🎁"
       );
-      playChestOpenSound();
+      if (isHolidayChest) playChristmasJingleChime();
+      else playChestOpenSound();
     } catch (e) {
       console.error("Open minigame chest error:", e);
     }
@@ -1837,11 +1902,27 @@ export default function App() {
                 setStoreInitialSection("pass");
                 handleTabClick("recompensas");
               }}
-              className="btn-game btn-game-primary min-h-[40px] px-3 rounded-2xl font-display text-sm font-bold hidden sm:flex items-center gap-1 tabular-nums whitespace-nowrap"
-              title="XP do Passe de Batalha do Mês"
+              className={`btn-game min-h-[40px] px-3 rounded-2xl font-display text-sm font-bold hidden sm:flex items-center gap-1 tabular-nums whitespace-nowrap ${
+                activePassId === "christmas_2026"
+                  ? "bg-red-600 hover:bg-red-500 text-white shadow-[0_3px_0_0_#991b1b]"
+                  : "btn-game-primary"
+              }`}
+              title={
+                activePassId === "christmas_2026"
+                  ? "XP do Passe Especial Natal Galáctico"
+                  : "XP do Passe Espacial do Mês"
+              }
             >
-              <Zap className="w-4 h-4 fill-current shrink-0" />
-              <span>{xpEconomy.monthlyXp} XP</span>
+              {activePassId === "christmas_2026" ? (
+                <Snowflake className="w-4 h-4 shrink-0" />
+              ) : (
+                <Zap className="w-4 h-4 fill-current shrink-0" />
+              )}
+              <span>
+                {activePassId === "christmas_2026"
+                  ? `${xpEconomy.christmasXp} XP`
+                  : `${xpEconomy.monthlyXp} XP`}
+              </span>
             </button>
 
             <div className="hidden lg:flex items-center gap-2 pl-2 border-l-2 border-line">
@@ -1907,7 +1988,9 @@ export default function App() {
             rewards={rewards}
             profile={effectiveProfile}
             xpEconomy={xpEconomy}
+            activePassId={activePassId}
             initialSection={storeInitialSection}
+            onSelectPassSeason={handleSelectPassSeason}
             onClaimReward={handleClaimReward}
             onSetDreamGoal={handleSetDreamGoal}
             onPurchaseBattlePass={handlePurchaseBattlePass}

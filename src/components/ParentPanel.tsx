@@ -457,8 +457,9 @@ export default function ParentPanel({
           <p className="text-xs text-ink-muted mt-1 tabular-nums">
             Carteira de {profile.name}:{" "}
             <strong className="font-mono text-ink">{profile.currentPoints} moedas</strong> · XP
-            Total: <span className="font-mono">{xpEconomy.totalXp} XP</span> · Passe:{" "}
-            <span className="font-mono">Patamar {xpEconomy.currentPassTier}/10</span> · Ofensiva:{" "}
+            Total: <span className="font-mono">{xpEconomy.totalXp} XP</span> · Espacial:{" "}
+            <span className="font-mono">{xpEconomy.currentPassTier}/10</span> · Natal:{" "}
+            <span className="font-mono">{xpEconomy.christmasPassTier}/10</span> · Ofensiva:{" "}
             <span className="font-mono">{calendarData.currentStreak}d</span>
           </p>
         </div>
@@ -777,6 +778,20 @@ export default function ParentPanel({
               >
                 {getSeasonDisplayNamePT(xpEconomy.currentMonthKey)}:{" "}
                 {xpEconomy.hasPremiumPassThisMonth ? "Passe Premium Ativo" : "Trilha Gratuita"}
+              </span>
+            </div>
+
+            <div className="bg-surface-subtle border border-line rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div>
+                <p className="font-bold text-ink">
+                  🎄 Especial: Natal Galáctico (Temporada Selecionável)
+                </p>
+                <p className="text-ink-muted mt-0.5">
+                  Presente de Natal com Trilha Premium 100% grátis por XP — não desconta moedas da carteira do {profile.name}.
+                </p>
+              </div>
+              <span className="font-mono font-bold text-success whitespace-nowrap tabular-nums">
+                {xpEconomy.christmasXp} / 1500 XP · Patamar {xpEconomy.christmasPassTier}/10
               </span>
             </div>
 

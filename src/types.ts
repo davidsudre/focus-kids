@@ -8,7 +8,11 @@ export type SpaceThemeId =
   | 'emerald'
   | 'crystal'
   | 'supernova'
-  | 'golden';
+  | 'golden'
+  | 'north_pole'
+  | 'christmas_night';
+
+export type BattlePassSeasonId = 'space' | 'christmas_2026';
 
 export interface UserSession {
   role: 'pai' | 'mae' | 'kid';
@@ -136,6 +140,8 @@ export interface XpEvent {
   amount: number;
   label: string;
   icon: string;
+  arenaMode?: 'classic' | 'christmas';
+  seasonId?: BattlePassSeasonId;
 }
 
 export interface KidProfile {
@@ -154,7 +160,9 @@ export interface KidProfile {
   unlockedCosmetics?: string[];
   readFeedbackIds?: string[];
   premiumPassMonths?: string[]; // e.g. ['2026-11']
-  claimedPassRewards?: string[]; // e.g. ['2026-11:t1_free', '2026-11:t1_premium']
+  claimedPassRewards?: string[]; // e.g. ['2026-11:t1_free', 'christmas_2026:xmas_t1_free']
+  activePassId?: BattlePassSeasonId;
+  christmas2026StartAt?: string; // ISO timestamp marking fresh independent XP start for Natal Galáctico
   minigameHighScore?: number;
   battlePassPrice?: number; // Editable by parents (default 300)
   dailyMinigameXpCap?: number; // Editable by parents (default 150)

@@ -10,6 +10,7 @@ import {
 } from "../types";
 import {
   BATTLE_PASS_TIERS,
+  CHRISTMAS_2026_PASS_TIERS,
   DEFAULT_BATTLE_PASS_PRICE,
   DEFAULT_DAILY_MINIGAME_XP_CAP,
   getCurrentMonthKey,
@@ -199,7 +200,12 @@ export function computeLedgerSummary(
 export interface XpEconomySummary {
   currentMonthKey: string;
   totalXp: number; // Career XP (missions + positive bonuses + minigame + chests)
-  monthlyXp: number; // Current calendar month XP (drives Monthly Battle Pass)
+  monthlyXp: number; // Current calendar month XP (drives Monthly Space Pass)
+  christmasXp: number; // Independent XP earned since Natal Galáctico launch
+  christmasPassTier: number;
+  christmasNextTierXp: number | null;
+  christmasUnclaimedCount: number;
+  spaceUnclaimedCount: number;
   minigameXpTotal: number;
   chestXpTotal: number;
   todayMinigameXp: number;
@@ -220,9 +226,16 @@ export function computeXpEconomy(
 ): XpEconomySummary {
   const todayStr = getLocalDateString();
   const currentMonthKey = getCurrentMonthKey();
+  const xmasStartIso = profile.christmas2026StartAt || null;
+
+  const isAfterXmasStart = (isoTimestamp?: string) => {
+    if (!xmasStartIso || !isoTimestamp) return false;
+    return isoTimestamp >= xmasStartIso;
+  };
 
   let lifetimeTaskXp = 0;
   let monthlyTaskXp = 0;
+  let christmasTaskXp = 0;
 
   for (const a of approvals) {
     if (a.status !== "approved") continue;
@@ -231,6 +244,10 @@ export function computeXpEconomy(
     const dateStr = a.date || getLocalDateStringFromISO(a.timestamp);
     if (dateStr.startsWith(currentMonthKey)) {
       monthlyTaskXp += pts;
+    }
+    const effectiveTs = a.resolvedAt || a.timestamp;
+    if (isAfterXmasStart(effectiveTs)) {
+      christmasTaskXp += pts;
     }
   }
 
@@ -242,11 +259,15 @@ export function computeXpEconomy(
     if (dateStr.startsWith(currentMonthKey)) {
       monthlyTaskXp += amount;
     }
+    if (isAfterXmasStart(adj.timestamp)) {
+      christmasTaskXp += amount;
+    }
   }
 
   let minigameXpTotal = 0;
   let chestXpTotal = 0;
   let monthlyEventXp = 0;
+  let christmasEventXp = 0;
   let todayMinigameXp = 0;
 
   for (const ev of xpEvents) {
@@ -263,10 +284,19 @@ export function computeXpEconomy(
     if (evMonth === currentMonthKey) {
       monthlyEventXp += amt;
     }
+    if (
+      ev.seasonId === "christmas_2026" ||
+      ev.arenaMode === "christmas" ||
+      isAfterXmasStart(ev.timestamp)
+    ) {
+      christmasEventXp += amt;
+    }
   }
 
   const totalXp = lifetimeTaskXp + minigameXpTotal + chestXpTotal;
   const monthlyXp = monthlyTaskXp + monthlyEventXp;
+  const christmasXp = christmasTaskXp + christmasEventXp;
+
   const dailyMinigameXpCap =
     typeof profile.dailyMinigameXpCap === "number" && profile.dailyMinigameXpCap >= 10
       ? profile.dailyMinigameXpCap
@@ -282,6 +312,7 @@ export function computeXpEconomy(
     profile.premiumPassMonths?.includes(currentMonthKey)
   );
 
+  // Monthly Space Pass progress
   let currentPassTier = 0;
   let nextPassTierXp: number | null = BATTLE_PASS_TIERS[0].requiredMonthlyXp;
   for (let i = 0; i < BATTLE_PASS_TIERS.length; i++) {
@@ -291,16 +322,38 @@ export function computeXpEconomy(
     }
   }
 
+  // Independent Natal Galáctico Pass progress (Free Premium Gift!)
+  let christmasPassTier = 0;
+  let christmasNextTierXp: number | null =
+    CHRISTMAS_2026_PASS_TIERS[0].requiredMonthlyXp;
+  for (let i = 0; i < CHRISTMAS_2026_PASS_TIERS.length; i++) {
+    if (christmasXp >= CHRISTMAS_2026_PASS_TIERS[i].requiredMonthlyXp) {
+      christmasPassTier = CHRISTMAS_2026_PASS_TIERS[i].tier;
+      christmasNextTierXp =
+        CHRISTMAS_2026_PASS_TIERS[i + 1]?.requiredMonthlyXp ?? null;
+    }
+  }
+
   const claimedSet = new Set(profile.claimedPassRewards || []);
-  let unclaimedRewardsCount = 0;
+  let spaceUnclaimedCount = 0;
   for (const t of BATTLE_PASS_TIERS) {
     if (monthlyXp >= t.requiredMonthlyXp) {
       const freeKey = `${currentMonthKey}:${t.free.slotKey}`;
-      if (!claimedSet.has(freeKey)) unclaimedRewardsCount++;
+      if (!claimedSet.has(freeKey)) spaceUnclaimedCount++;
       if (hasPremiumPassThisMonth) {
         const premKey = `${currentMonthKey}:${t.premium.slotKey}`;
-        if (!claimedSet.has(premKey)) unclaimedRewardsCount++;
+        if (!claimedSet.has(premKey)) spaceUnclaimedCount++;
       }
+    }
+  }
+
+  let christmasUnclaimedCount = 0;
+  for (const t of CHRISTMAS_2026_PASS_TIERS) {
+    if (christmasXp >= t.requiredMonthlyXp) {
+      const freeKey = `christmas_2026:${t.free.slotKey}`;
+      const premKey = `christmas_2026:${t.premium.slotKey}`;
+      if (!claimedSet.has(freeKey)) christmasUnclaimedCount++;
+      if (!claimedSet.has(premKey)) christmasUnclaimedCount++;
     }
   }
 
@@ -308,6 +361,11 @@ export function computeXpEconomy(
     currentMonthKey,
     totalXp,
     monthlyXp,
+    christmasXp,
+    christmasPassTier,
+    christmasNextTierXp,
+    christmasUnclaimedCount,
+    spaceUnclaimedCount,
     minigameXpTotal,
     chestXpTotal,
     todayMinigameXp,
@@ -317,7 +375,7 @@ export function computeXpEconomy(
     hasPremiumPassThisMonth,
     currentPassTier,
     nextPassTierXp,
-    unclaimedRewardsCount,
+    unclaimedRewardsCount: spaceUnclaimedCount + christmasUnclaimedCount,
   };
 }
 

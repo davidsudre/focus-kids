@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Reward, KidProfile, SpaceThemeId } from "../types";
+import { BattlePassSeasonId, Reward, KidProfile, SpaceThemeId } from "../types";
 import {
   Star,
   Gift,
@@ -14,6 +14,7 @@ import {
   Flame,
   Award,
   Zap,
+  Snowflake,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -33,11 +34,14 @@ interface RewardStoreProps {
   rewards: Reward[];
   profile: KidProfile;
   xpEconomy: XpEconomySummary;
+  activePassId: BattlePassSeasonId;
   initialSection?: "pass" | "rewards" | "hangar";
+  onSelectPassSeason: (seasonId: BattlePassSeasonId) => void;
   onClaimReward: (rewardId: string, cost: number) => void;
   onSetDreamGoal: (rewardId: string) => void;
   onPurchaseBattlePass: () => void;
   onClaimPassReward: (
+    seasonId: BattlePassSeasonId,
     tierNumber: number,
     track: "free" | "premium",
     slot: BattlePassRewardSlot
@@ -60,7 +64,9 @@ export default function RewardStore({
   rewards,
   profile,
   xpEconomy,
+  activePassId,
   initialSection = "pass",
+  onSelectPassSeason,
   onClaimReward,
   onSetDreamGoal,
   onPurchaseBattlePass,
@@ -71,6 +77,7 @@ export default function RewardStore({
   onEquipTitle,
 }: RewardStoreProps) {
   const [section, setSection] = useState<"pass" | "rewards" | "hangar">(initialSection);
+  const [hangarFilter, setHangarFilter] = useState<"all" | "natal" | "space">("all");
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [successClaim, setSuccessClaim] = useState<{
     title: string;
@@ -99,6 +106,63 @@ export default function RewardStore({
     () => getSpaceshipEvolution(xpEconomy.totalXp),
     [xpEconomy.totalXp]
   );
+
+  const isChristmasPassActive = activePassId === "christmas_2026";
+
+  const visibleAvatars = useMemo(
+    () =>
+      SPACE_AVATARS.filter((a) =>
+        hangarFilter === "all"
+          ? true
+          : hangarFilter === "natal"
+          ? a.season === "christmas_2026"
+          : a.season !== "christmas_2026"
+      ),
+    [hangarFilter]
+  );
+
+  const visibleTrails = useMemo(
+    () =>
+      SHIP_TRAILS.filter((t) =>
+        hangarFilter === "all"
+          ? true
+          : hangarFilter === "natal"
+          ? t.season === "christmas_2026"
+          : t.season !== "christmas_2026"
+      ),
+    [hangarFilter]
+  );
+
+  const visibleThemes = useMemo(
+    () =>
+      SPACE_THEMES.filter((t) =>
+        hangarFilter === "all"
+          ? true
+          : hangarFilter === "natal"
+          ? t.season === "christmas_2026"
+          : t.season !== "christmas_2026"
+      ),
+    [hangarFilter]
+  );
+
+  const visibleTitles = useMemo(
+    () =>
+      PROFILE_TITLES.filter((t) =>
+        hangarFilter === "all"
+          ? true
+          : hangarFilter === "natal"
+          ? t.season === "christmas_2026"
+          : t.season !== "christmas_2026"
+      ),
+    [hangarFilter]
+  );
+
+  const jumpToPassSeason = (season?: BattlePassSeasonId) => {
+    if (season) {
+      onSelectPassSeason(season);
+    }
+    setSection("pass");
+  };
 
   const handleClaim = (reward: Reward) => {
     if (profile.currentPoints >= reward.cost) {
@@ -156,16 +220,22 @@ export default function RewardStore({
       </AnimatePresence>
 
       {/* Dual-Economy Header Strip */}
-      <section className="space-hero-bg space-stars-overlay rounded-3xl p-5 sm:p-6 text-white shadow-xl border-2 border-blue-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section
+        className={`${
+          isChristmasPassActive && section === "pass"
+            ? "christmas-hero-bg christmas-snow-overlay"
+            : "space-hero-bg space-stars-overlay"
+        } rounded-3xl p-5 sm:p-6 text-white shadow-xl border-2 border-blue-900/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5`}
+      >
         <div>
           <p className="text-xs sm:text-sm font-bold text-amber-300">
-            Moedas para prêmios reais · XP para evoluir o Passe!
+            Moedas para prêmios reais · XP para evoluir seus Passes!
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
-            Passe Espacial, Loja & Hangar
+            Passes de Batalha, Loja &amp; Hangar
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 mt-1 font-medium">
-            Suas moedas ficam guardadas para prêmios de verdade ou para ativar o Passe Premium do mês.
+            Suas moedas ficam guardadas para prêmios de verdade. O Especial Natal Galáctico é presente grátis por XP!
           </p>
         </div>
 
@@ -183,13 +253,25 @@ export default function RewardStore({
           </div>
 
           <div className="bg-slate-950/30 border border-white/20 rounded-2xl px-4 py-3 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-400 text-slate-950 flex items-center justify-center shadow-[0_3px_0_0_#0369a1]">
-              <Zap className="w-5 h-5 fill-current" />
+            <div
+              className={`w-10 h-10 rounded-xl text-slate-950 flex items-center justify-center ${
+                isChristmasPassActive
+                  ? "bg-emerald-400 shadow-[0_3px_0_0_#047857]"
+                  : "bg-sky-400 shadow-[0_3px_0_0_#0369a1]"
+              }`}
+            >
+              {isChristmasPassActive ? (
+                <Snowflake className="w-5 h-5" />
+              ) : (
+                <Zap className="w-5 h-5 fill-current" />
+              )}
             </div>
             <div>
-              <p className="text-[11px] font-bold text-blue-200">XP do Mês</p>
+              <p className="text-[11px] font-bold text-blue-200">
+                {isChristmasPassActive ? "XP Natal Galáctico" : "XP do Mês"}
+              </p>
               <p className="font-display text-xl font-bold text-sky-200 leading-none tabular-nums">
-                {xpEconomy.monthlyXp} XP
+                {isChristmasPassActive ? xpEconomy.christmasXp : xpEconomy.monthlyXp} XP
               </p>
             </div>
           </div>
@@ -206,7 +288,7 @@ export default function RewardStore({
           }`}
         >
           <Crown className="w-4 h-4 shrink-0" />
-          <span>Passe do Mês</span>
+          <span>Passes</span>
           {xpEconomy.unclaimedRewardsCount > 0 && (
             <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-danger text-white text-[11px] font-mono font-bold flex items-center justify-center tabular-nums">
               {xpEconomy.unclaimedRewardsCount}
@@ -237,11 +319,13 @@ export default function RewardStore({
         </button>
       </div>
 
-      {/* SECTION 1: MONTHLY BATTLE PASS */}
+      {/* SECTION 1: SELECTABLE BATTLE PASSES (NATAL GALÁCTICO + SPACE PASS) */}
       {section === "pass" && (
         <BattlePassView
           profile={profile}
           xpEconomy={xpEconomy}
+          activePassId={activePassId}
+          onSelectPassSeason={onSelectPassSeason}
           onPurchaseBattlePass={onPurchaseBattlePass}
           onClaimPassReward={onClaimPassReward}
         />
@@ -358,34 +442,74 @@ export default function RewardStore({
         </section>
       )}
 
-      {/* SECTION 3: SPACE HANGAR (UNLOCKED VIA BATTLE PASS & CHESTS — ZERO REAL COINS SPENT!) */}
+      {/* SECTION 3: SPACE & CHRISTMAS HANGAR */}
       {section === "hangar" && (
         <div className="flex flex-col gap-8">
-          {/* 3A. 8 Illustrated Game Avatars */}
+          {/* Hangar Collection Filter */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHangarFilter("all")}
+              className={`btn-game min-h-[40px] px-4 rounded-xl text-xs font-display font-bold whitespace-nowrap ${
+                hangarFilter === "all" ? "btn-game-primary" : "btn-game-neutral"
+              }`}
+            >
+              Todos os Itens
+            </button>
+            <button
+              type="button"
+              onClick={() => setHangarFilter("natal")}
+              className={`btn-game min-h-[40px] px-4 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 whitespace-nowrap ${
+                hangarFilter === "natal"
+                  ? "bg-red-600 text-white shadow-[0_3px_0_0_#991b1b]"
+                  : "btn-game-neutral"
+              }`}
+            >
+              <Snowflake className="w-3.5 h-3.5" />
+              Especial de Natal
+            </button>
+            <button
+              type="button"
+              onClick={() => setHangarFilter("space")}
+              className={`btn-game min-h-[40px] px-4 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 whitespace-nowrap ${
+                hangarFilter === "space" ? "btn-game-gold" : "btn-game-neutral"
+              }`}
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              Espaço Clássico
+            </button>
+          </div>
+
+          {/* 3A. 14 Illustrated Game Avatars */}
           <section className="flex flex-col gap-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <UserCircle2 className="w-5 h-5 text-brand" />
                 <h2 className="font-display text-xl font-bold text-ink">
-                  Personagens e Avatares (8)
+                  Personagens e Avatares ({visibleAvatars.length})
                 </h2>
               </div>
               <p className="text-xs font-bold text-ink-muted">
-                Desbloqueie subindo XP no Passe do Mês — sem gastar suas moedas de prêmios!
+                Desbloqueie subindo XP nos Passes — sem gastar suas moedas de prêmios!
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {SPACE_AVATARS.map((avatar) => {
+              {visibleAvatars.map((avatar) => {
                 const isUnlocked = avatar.isDefault || unlockedSet.has(avatar.id);
                 const isEquipped = activeAvatarId === avatar.id;
+                const isHoliday = avatar.season === "christmas_2026";
                 const imgKey = `av_${avatar.id}`;
 
                 return (
                   <article
                     key={avatar.id}
                     className={`game-card rounded-3xl overflow-hidden flex flex-col justify-between ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                      isEquipped
+                        ? "border-brand ring-2 ring-brand/30"
+                        : isHoliday
+                        ? "border-red-300/80 dark:border-amber-400/40"
+                        : ""
                     }`}
                   >
                     <div className="relative aspect-square bg-slate-950 overflow-hidden">
@@ -407,9 +531,9 @@ export default function RewardStore({
                         </div>
                       )}
                       {!isUnlocked && (
-                        <div className="absolute inset-x-0 bottom-0 bg-slate-950/80 px-3 py-2 text-center">
+                        <div className="absolute inset-x-0 bottom-0 bg-slate-950/85 px-3 py-2 text-center">
                           <span className="text-[11px] font-bold text-amber-300 flex items-center justify-center gap-1">
-                            <Lock className="w-3 h-3" />
+                            <Lock className="w-3 h-3 shrink-0" />
                             {avatar.unlockHint}
                           </span>
                         </div>
@@ -418,6 +542,12 @@ export default function RewardStore({
 
                     <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                       <div>
+                        {isHoliday && (
+                          <p className="text-[11px] font-bold text-danger dark:text-amber-300 flex items-center gap-1 mb-0.5">
+                            <Snowflake className="w-3 h-3" />
+                            Especial de Natal
+                          </p>
+                        )}
                         <h3 className="font-display text-lg font-bold text-ink">
                           {avatar.name}
                         </h3>
@@ -442,11 +572,17 @@ export default function RewardStore({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setSection("pass")}
+                          onClick={() =>
+                            jumpToPassSeason(isHoliday ? "christmas_2026" : "space")
+                          }
                           className="btn-game btn-game-neutral w-full min-h-[44px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
                         >
-                          <Crown className="w-3.5 h-3.5 text-amber-500" />
-                          Ver no Passe
+                          {isHoliday ? (
+                            <Snowflake className="w-3.5 h-3.5 text-red-500" />
+                          ) : (
+                            <Crown className="w-3.5 h-3.5 text-amber-500" />
+                          )}
+                          {isHoliday ? "Ver no Passe Natal" : "Ver no Passe"}
                         </button>
                       )}
                     </div>
@@ -456,25 +592,30 @@ export default function RewardStore({
             </div>
           </section>
 
-          {/* 3B. 6 Ship Trails & Laser Styles for Minigame */}
+          {/* 3B. 9 Ship Trails, Sleigh & Laser Styles for Minigame */}
           <section className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2">
               <Flame className="w-5 h-5 text-brand" />
               <h2 className="font-display text-xl font-bold text-ink">
-                Pinturas e Rastros da Nave no Minigame (6)
+                Pinturas, Trenó e Rastros da Nave ({visibleTrails.length})
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {SHIP_TRAILS.map((trail) => {
+              {visibleTrails.map((trail) => {
                 const isUnlocked = trail.isDefault || unlockedSet.has(trail.id);
                 const isEquipped = activeShipTrailId === trail.id;
+                const isHoliday = trail.season === "christmas_2026";
 
                 return (
                   <article
                     key={trail.id}
                     className={`game-card rounded-3xl p-4 flex flex-col justify-between gap-4 ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                      isEquipped
+                        ? "border-brand ring-2 ring-brand/30"
+                        : isHoliday
+                        ? "border-red-300/80 dark:border-amber-400/40"
+                        : ""
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -487,6 +628,15 @@ export default function RewardStore({
                         {trail.icon}
                       </div>
                       <div className="min-w-0">
+                        {trail.hullShape === "sleigh" ? (
+                          <p className="text-[11px] font-bold text-danger dark:text-amber-300">
+                            🛷 Nave Trenó Especial
+                          </p>
+                        ) : isHoliday ? (
+                          <p className="text-[11px] font-bold text-danger dark:text-amber-300">
+                            ❄️ Especial de Natal
+                          </p>
+                        ) : null}
                         <h3 className="font-display text-base font-bold text-ink">
                           {trail.name}
                         </h3>
@@ -517,11 +667,13 @@ export default function RewardStore({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setSection("pass")}
+                        onClick={() =>
+                          jumpToPassSeason(isHoliday ? "christmas_2026" : "space")
+                        }
                         className="btn-game btn-game-neutral w-full min-h-[42px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Desbloquear no Passe
+                        {isHoliday ? "Ver no Passe Natal" : "Desbloquear no Passe"}
                       </button>
                     )}
                   </article>
@@ -530,25 +682,30 @@ export default function RewardStore({
             </div>
           </section>
 
-          {/* 3C. 8 Colorful Space Themes */}
+          {/* 3C. 10 Colorful Space & Christmas Themes */}
           <section className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2">
               <Palette className="w-5 h-5 text-brand" />
               <h2 className="font-display text-xl font-bold text-ink">
-                Temas Espaciais Coloridos (8)
+                Temas Visuais ({visibleThemes.length})
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {SPACE_THEMES.map((theme) => {
+              {visibleThemes.map((theme) => {
                 const isUnlocked = theme.isDefault || unlockedSet.has(theme.cosmeticKey);
                 const isEquipped = activeThemeId === theme.id;
+                const isHoliday = theme.season === "christmas_2026";
 
                 return (
                   <article
                     key={theme.id}
                     className={`game-card rounded-3xl p-4 flex flex-col justify-between gap-4 ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                      isEquipped
+                        ? "border-brand ring-2 ring-brand/30"
+                        : isHoliday
+                        ? "border-red-300/80 dark:border-amber-400/40"
+                        : ""
                     }`}
                   >
                     <div className="flex flex-col gap-3">
@@ -558,6 +715,12 @@ export default function RewardStore({
                         <div style={{ backgroundColor: theme.swatches[2] }} />
                       </div>
                       <div>
+                        {isHoliday && (
+                          <p className="text-[11px] font-bold text-danger dark:text-amber-300 flex items-center gap-1 mb-0.5">
+                            <Snowflake className="w-3 h-3" />
+                            Tema de Natal
+                          </p>
+                        )}
                         <h3 className="font-display text-base font-bold text-ink">
                           {theme.name}
                         </h3>
@@ -588,11 +751,13 @@ export default function RewardStore({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setSection("pass")}
+                        onClick={() =>
+                          jumpToPassSeason(isHoliday ? "christmas_2026" : "space")
+                        }
                         className="btn-game btn-game-neutral w-full min-h-[42px] rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        Ver no Passe
+                        {isHoliday ? "Ver no Passe Natal" : "Ver no Passe"}
                       </button>
                     )}
                   </article>
@@ -601,25 +766,30 @@ export default function RewardStore({
             </div>
           </section>
 
-          {/* 3D. 8 Exclusive Profile Titles */}
+          {/* 3D. 12 Exclusive Profile Titles */}
           <section className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-brand" />
               <h2 className="font-display text-xl font-bold text-ink">
-                Títulos Exclusivos de Perfil (8)
+                Títulos Exclusivos de Perfil ({visibleTitles.length})
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {PROFILE_TITLES.map((t) => {
+              {visibleTitles.map((t) => {
                 const isUnlocked = t.isDefault || unlockedSet.has(t.id);
                 const isEquipped = activeTitleId === t.id;
+                const isHoliday = t.season === "christmas_2026";
 
                 return (
                   <div
                     key={t.id}
                     className={`game-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${
-                      isEquipped ? "border-brand ring-2 ring-brand/30" : ""
+                      isEquipped
+                        ? "border-brand ring-2 ring-brand/30"
+                        : isHoliday
+                        ? "border-red-300/70 dark:border-amber-400/35"
+                        : ""
                     }`}
                   >
                     <div className="flex items-center gap-2.5">

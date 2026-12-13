@@ -27,11 +27,24 @@
         "dreamGoalRewardId": { "type": "string" },
         "activeThemeId": {
           "type": "string",
-          "enum": ["lunar", "solar", "mars", "nebula", "emerald", "crystal", "supernova", "golden"]
+          "enum": [
+            "lunar",
+            "solar",
+            "mars",
+            "nebula",
+            "emerald",
+            "crystal",
+            "supernova",
+            "golden",
+            "north_pole",
+            "christmas_night"
+          ]
         },
         "activeAvatarId": { "type": "string" },
         "activeShipTrailId": { "type": "string" },
         "activeTitleId": { "type": "string" },
+        "activePassId": { "type": "string", "enum": ["space", "christmas_2026"] },
+        "christmas2026StartAt": { "type": "string" },
         "minigameHighScore": { "type": "number" },
         "battlePassPrice": { "type": "number" },
         "dailyMinigameXpCap": { "type": "number" },
@@ -117,7 +130,9 @@
         "source": { "type": "string", "enum": ["minigame", "chest", "bonus"] },
         "amount": { "type": "number" },
         "label": { "type": "string" },
-        "icon": { "type": "string" }
+        "icon": { "type": "string" },
+        "arenaMode": { "type": "string", "enum": ["classic", "christmas"] },
+        "seasonId": { "type": "string", "enum": ["space", "christmas_2026"] }
       },
       "required": ["id", "timestamp", "date", "monthKey", "source", "amount"]
     },

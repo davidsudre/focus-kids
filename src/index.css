@@ -255,6 +255,62 @@ html[data-theme="golden"] {
   --hero-grad-to: #d97706;
 }
 
+/* 9. Polo Norte Nevado (Festive Glacial Light Theme) */
+html[data-theme="north_pole"] {
+  --theme-canvas: #f0f9ff;
+  --theme-surface: #ffffff;
+  --theme-surface-subtle: #e0f2fe;
+  --theme-surface-elevated: #ffffff;
+  --theme-ink: #0f2537;
+  --theme-ink-muted: #425c72;
+  --theme-line: #bfdbfe;
+  --theme-brand: #dc2626;
+  --theme-brand-hover: #b91c1c;
+  --theme-brand-deep: #991b1b;
+  --theme-brand-soft: #fee2e2;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #b46900;
+  --theme-gold-deep: #854d0e;
+  --theme-gold-soft: #fef3c7;
+  --theme-success: #059669;
+  --theme-success-deep: #065f46;
+  --theme-success-soft: #d1fae5;
+  --theme-danger: #dc2626;
+  --theme-danger-deep: #991b1b;
+  --theme-danger-soft: #fee2e2;
+  --hero-grad-from: #7f1d1d;
+  --hero-grad-via: #b91c1c;
+  --hero-grad-to: #047857;
+}
+
+/* 10. Noite Mágica de Natal (Aurora Pine Dark Theme) */
+html[data-theme="christmas_night"] {
+  --theme-canvas: #091620;
+  --theme-surface: #112432;
+  --theme-surface-subtle: #193345;
+  --theme-surface-elevated: #173041;
+  --theme-ink: #f4f9ff;
+  --theme-ink-muted: #9ec0d6;
+  --theme-line: #284b63;
+  --theme-brand: #ef4444;
+  --theme-brand-hover: #dc2626;
+  --theme-brand-deep: #991b1b;
+  --theme-brand-soft: #3f1820;
+  --theme-brand-ink: #ffffff;
+  --theme-gold: #fbbf24;
+  --theme-gold-deep: #b45309;
+  --theme-gold-soft: #3b2d12;
+  --theme-success: #34d399;
+  --theme-success-deep: #047857;
+  --theme-success-soft: #0d3a2c;
+  --theme-danger: #f87171;
+  --theme-danger-deep: #b91c1c;
+  --theme-danger-soft: #431820;
+  --hero-grad-from: #062c2b;
+  --hero-grad-via: #0f4c5c;
+  --hero-grad-to: #991b1b;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--theme-canvas);
@@ -278,6 +334,11 @@ h1, h2, h3, .font-display {
   position: relative;
 }
 
+.christmas-hero-bg {
+  background: linear-gradient(128deg, #7f1d1d 0%, #991b1b 38%, #065f46 82%, #0f4c5c 100%);
+  position: relative;
+}
+
 .space-stars-overlay {
   background-image:
     radial-gradient(2px 2px at 14% 24%, rgba(255, 255, 255, 0.85) 50%, transparent 100%),
@@ -287,6 +348,17 @@ h1, h2, h3, .font-display {
     radial-gradient(1.5px 1.5px at 88% 76%, rgba(255, 255, 255, 0.8) 50%, transparent 100%),
     radial-gradient(2px 2px at 44% 86%, rgba(125, 211, 252, 0.85) 50%, transparent 100%),
     radial-gradient(1.5px 1.5px at 66% 62%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+}
+
+.christmas-snow-overlay {
+  background-image:
+    radial-gradient(3px 3px at 10% 20%, rgba(255, 255, 255, 0.92) 50%, transparent 100%),
+    radial-gradient(2px 2px at 26% 65%, rgba(253, 224, 71, 0.9) 50%, transparent 100%),
+    radial-gradient(3.5px 3.5px at 42% 28%, rgba(255, 255, 255, 0.85) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 64% 16%, rgba(186, 230, 253, 0.9) 50%, transparent 100%),
+    radial-gradient(3px 3px at 78% 58%, rgba(255, 255, 255, 0.9) 50%, transparent 100%),
+    radial-gradient(2px 2px at 90% 24%, rgba(253, 224, 71, 0.92) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 54% 82%, rgba(255, 255, 255, 0.82) 50%, transparent 100%);
 }
 
 /* Tactile 3D Arcade / Nintendo Game Push Buttons */
